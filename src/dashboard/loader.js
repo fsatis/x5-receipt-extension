@@ -199,9 +199,18 @@ function buildData(recs) {
 
 async function init() {
   const recs = await loadAll();
-  const tpl = await (await fetch(chrome.runtime.getURL("src/dashboard/template.html"))).text();
-  const data = recs.length ? buildData(recs) : { generated: "—", source: "нет данных — сначала синхронизация", stats: {}, period: {}, months: [], cats: [], receipts: [], series: [], anomalies: [] };
-  document.open(); document.write(tpl.replaceAll("__DATA__", JSON.stringify(data))); document.close();
+  // CSP расширения (script-src 'self') блокирует inline-скрипт шаблона,
+  // поэтому используем prepared-версию шаблона: скрипт вынесен в main.js,
+  // данные передаются через globalThis.__X5_DATA__ (window сохраняется при document.open)
+  const tpl = await (await fetch(chrome.runtime.getURL("src/dashboard/template.extension.html"))).text();
+  const data = recs.length ? buildData(recs) : {
+    generated: "—", source: "нет данных — сначала синхронизация",
+    stats: {}, period: {}, months: [], cats: [], receipts: [], series: [], anomalies: [],
+  };
+  globalThis.__X5_DATA__ = data;
+  document.open();
+  document.write(tpl);
+  document.close();
 }
 
 init();

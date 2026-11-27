@@ -1,0 +1,343 @@
+
+const DATA = globalThis.__X5_DATA__;
+if (!DATA || !DATA.receipts) { const c = document.getElementById('cnt'); if (c) c.textContent = '— данные не переданы, обновите через popup'; }
+
+const C = {acc:'#5eead4', acc2:'#60a5fa', warn:'#fbbf24', bad:'#f87171', ok:'#34d399', vio:'#a78bfa',
+           pal:['#5eead4','#60a5fa','#a78bfa','#fbbf24','#f87171','#34d399','#f472b6','#38bdf8','#facc15','#fb923c','#c084fc','#4ade80','#22d3ee','#9ca3af']};
+const money = v => (v>=1000 ? Math.round(v).toLocaleString('ru-RU') : v.toFixed(2).replace('.',',')) + ' ₽';
+const money0 = v => Math.round(v).toLocaleString('ru-RU') + ' ₽';
+const num = (v,d=0) => Number(v).toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
+const ruDate = s => s ? s.split('-').reverse().join('.') : '';
+const med = a => { if(!a.length) return 0; const b=[...a].sort((x,y)=>x-y); const m=b.length>>1;
+  return b.length%2 ? b[m] : (b[m-1]+b[m])/2; };
+const plural = (n, f) => { const a=Math.abs(n)%100, b=a%10;
+  return a>10&&a<20 ? f[2] : b>1&&b<5 ? f[1] : b===1 ? f[0] : f[2]; };
+const MON = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+const NS = 'http://www.w3.org/2000/svg';
+const el = (t, a={}) => { const n = document.createElementNS(NS, t); for (const k in a) n.setAttribute(k, a[k]); return n; };
+const state = {q:'', month:'all', cat:'all', open:new Set(), item:null};
+
+function filtered(){
+  const q = state.q.trim().toLowerCase();
+  return DATA.receipts.filter(r=>{
+    if (state.month!=='all' && r.m!==state.month) return false;
+    if (state.cat!=='all' && !r.items.some(i=>i.c===state.cat)) return false;
+    if (q){
+      const hay = (r.brand+' '+r.place+' '+r.items.map(i=>i.n).join(' ')).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+function itemsOf(rs){
+  const out=[];
+  rs.forEach(r=>r.items.forEach(i=>{
+    if (state.cat!=='all' && i.c!==state.cat) return;
+    if (state.q.trim() && !i.n.toLowerCase().includes(state.q.trim().toLowerCase()) && !(r.brand+' '+r.place).toLowerCase().includes(state.q.trim().toLowerCase())) return;
+    out.push({...i, d:r.d, r});
+  }));
+  return out;
+}
+
+/* ---------- KPI ---------- */
+function kpis(rs, its){
+  const sum = rs.reduce((a,r)=>a+r.total,0);
+  const n = rs.length;
+  const big = rs.reduce((a,r)=>r.total>a.total?r:a, rs[0]||{total:0});
+  const days = new Set(rs.map(r=>r.d)).size || 1;
+  const st = DATA.stats || {};
+  const arr = [
+    ['Потрачено', money0(sum), `${n} ${plural(n,['чек','чека','чеков'])} · ${its.length} ${plural(its.length,['позиция','позиции','позиций'])}`],
+    ['Средний чек', money0(n?sum/n:0), `максимум ${money0(big.total)} · ${ruDate(big.d)}`],
+    ['Чеков в месяц', num(n/(DATA.months.length||1),1), `за ${DATA.months.length} мес. периода`],
+    ['Покупок в день', num(n/days,2), `в ${days} ${plural(days,['день','дня','дней'])} с покупками`],
+  ];
+  if (st.bonus > 0)
+    arr.push(['Баллы X5 начислено', money0(st.bonus), `списано ${money0(st.bonus_spent||0)}`]);
+  if (st.points_paid > 0)
+    arr.push(['Оплачено баллами', money0(st.points_paid),
+              `в ${st.points_count} ${plural(st.points_count,['чеке','чеках','чеках'])} · не считается скидкой`]);
+  if (st.discount > 0)
+    arr.push(['Сэкономлено на акциях', money0(st.discount),
+              `${num(st.discount/(st.regular_total||1)*100,1)}% от цены без скидок`]);
+  const html = arr;
+  document.getElementById('kpis').innerHTML = html.map(([l,v,n])=>
+    `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join('');
+}
+
+/* ---------- бар-чарт по месяцам ---------- */
+function monthChart(rs){
+  const host = document.getElementById('ch-month'); host.innerHTML='';
+  const agg = {};
+  DATA.months.forEach(m=>agg[m]={sum:0,n:0});
+  rs.forEach(r=>{ if(!agg[r.m]) agg[r.m]={sum:0,n:0}; agg[r.m].sum+=r.total; agg[r.m].n++; });
+  const keys = Object.keys(agg).sort();
+  const W=560,H=230,P={l:44,r:8,t:12,b:26};
+  const max = Math.max(...keys.map(k=>agg[k].sum),1)*1.12;
+  const svg = el('svg',{viewBox:`0 0 ${W} ${H}`});
+  const iw = W-P.l-P.r, ih = H-P.t-P.b;
+  [0,.25,.5,.75,1].forEach(f=>{
+    const y = P.t+ih-ih*f;
+    svg.appendChild(el('line',{x1:P.l,x2:W-P.r,y1:y,y2:y,class:'axis','stroke-dasharray':f? '2 4':'0'}));
+    const t=el('text',{x:P.l-7,y:y+3.5,class:'tick','text-anchor':'end'}); t.textContent=num(max*f); svg.appendChild(t);
+  });
+  const bw = Math.min(iw/keys.length*0.66, 46), gap = iw/keys.length;
+  keys.forEach((k,i)=>{
+    const v=agg[k].sum, h=ih*(v/max), x=P.l+gap*i+(gap-bw)/2, y=P.t+ih-h;
+    const r = el('rect',{x,y,width:bw,height:Math.max(h,1),rx:3,fill:'url(#g1)',class:'bar'});
+    const tt = el('title'); tt.textContent = `${k}: ${money0(v)} · ${agg[k].n} ${plural(agg[k].n,['чек','чека','чеков'])}`; r.appendChild(tt);
+    svg.appendChild(r);
+    if (v>0){
+      const tv=el('text',{x:x+bw/2,y:y-5,class:'tick','text-anchor':'middle',fill:'#9fb0c6'});
+      tv.textContent = num(v); svg.appendChild(tv);
+    }
+    const [yy,mm]=k.split('-');
+    const tl=el('text',{x:P.l+gap*i+gap/2,y:H-9,class:'tick','text-anchor':'middle'});
+    tl.textContent = MON[+mm-1]+' '+yy.slice(2); svg.appendChild(tl);
+  });
+  const defs = el('defs'); const lg = el('linearGradient',{id:'g1',x1:0,y1:0,x2:0,y2:1});
+  lg.appendChild(el('stop',{offset:'0%','stop-color':'#5eead4'}));
+  lg.appendChild(el('stop',{offset:'100%','stop-color':'#2f7d8f'}));
+  defs.appendChild(lg); svg.insertBefore(defs, svg.firstChild);
+  host.appendChild(svg);
+}
+
+/* ---------- пончик категорий ---------- */
+function catChart(rs){
+  const host = document.getElementById('ch-cat'); host.innerHTML='';
+  const its = itemsOf(rs);
+  const agg = {};
+  its.forEach(i=>agg[i.c]=(agg[i.c]||0)+i.t);
+  const total = Object.values(agg).reduce((a,b)=>a+b,0) || 1;
+  const rows = Object.entries(agg).sort((a,b)=>b[1]-a[1]);
+  const size=168, r=62, cx=size/2, cy=size/2, C2=2*Math.PI*r;
+  const svg = el('svg',{viewBox:`0 0 ${size} ${size}`,width:size,height:size,style:'flex:none;width:168px'});
+  let off=0;
+  rows.forEach(([k,v],i)=>{
+    const frac=v/total;
+    const c = el('circle',{cx,cy,r,fill:'none',stroke:C.pal[i%C.pal.length],'stroke-width':26,
+      'stroke-dasharray':`${Math.max(frac*C2-1.5,0.4)} ${C2}`,'stroke-dashoffset':-off,transform:`rotate(-90 ${cx} ${cy})`});
+    const tt=el('title'); tt.textContent=`${k}: ${money0(v)} (${(frac*100).toFixed(1)}%)`; c.appendChild(tt);
+    svg.appendChild(c); off+=frac*C2;
+  });
+  const c1=el('text',{x:cx,y:cy-2,'text-anchor':'middle',fill:'#e8edf5','font-size':'15','font-family':'ui-monospace,monospace','font-weight':'600'});
+  c1.textContent = Math.round(total).toLocaleString('ru-RU'); svg.appendChild(c1);
+  const c2=el('text',{x:cx,y:cy+14,'text-anchor':'middle',fill:'#5d6b7d','font-size':'9.5'}); c2.textContent='₽ по категориям'; svg.appendChild(c2);
+  host.appendChild(svg);
+  const lg=document.createElement('div'); lg.className='lg'; lg.style.flex='1'; lg.style.minWidth='180px';
+  lg.innerHTML = rows.map(([k,v],i)=>`<div class="lgrow ${state.cat===k?'on':''}" data-cat="${k}">
+     <span class="sw" style="background:${C.pal[i%C.pal.length]}"></span>
+     <span class="lgname">${k}</span>
+     <span class="lgval">${num(v/total*100,1)}% · ${Math.round(v)} ₽</span></div>`).join('');
+  lg.querySelectorAll('.lgrow').forEach(e=>e.onclick=()=>{
+    state.cat = state.cat===e.dataset.cat ? 'all' : e.dataset.cat;
+    document.getElementById('cat').value = state.cat; render();
+  });
+  host.appendChild(lg);
+}
+
+/* ---------- средний чек линией ---------- */
+function avgChart(rs){
+  const host=document.getElementById('ch-avg'); host.innerHTML='';
+  const agg={}; DATA.months.forEach(m=>agg[m]={s:0,n:0});
+  rs.forEach(r=>{ (agg[r.m]=agg[r.m]||{s:0,n:0}); agg[r.m].s+=r.total; agg[r.m].n++; });
+  const keys=Object.keys(agg).sort();
+  const vals=keys.map(k=>agg[k].n?agg[k].s/agg[k].n:0);
+  const W=320,H=170,P={l:34,r:10,t:12,b:22};
+  const max=Math.max(...vals,1)*1.15, iw=W-P.l-P.r, ih=H-P.t-P.b;
+  const svg=el('svg',{viewBox:`0 0 ${W} ${H}`});
+  [0,.5,1].forEach(f=>{const y=P.t+ih-ih*f;
+    svg.appendChild(el('line',{x1:P.l,x2:W-P.r,y1:y,y2:y,class:'axis'}));
+    const t=el('text',{x:P.l-6,y:y+3.5,class:'tick','text-anchor':'end'}); t.textContent=num(max*f); svg.appendChild(t);});
+  const pts=vals.map((v,i)=>[P.l+ (keys.length>1? iw*i/(keys.length-1):iw/2), P.t+ih-ih*(v/max)]);
+  if (pts.length>1){
+    svg.appendChild(el('path',{d:'M'+pts.map(p=>p.join(' ')).join(' L'),fill:'none',stroke:'#60a5fa','stroke-width':2,'stroke-linejoin':'round'}));
+  }
+  pts.forEach((p,i)=>{
+    const c=el('circle',{cx:p[0],cy:p[1],r:3.2,fill:'#0d1014',stroke:'#60a5fa','stroke-width':2});
+    const tt=el('title'); tt.textContent=`${keys[i]}: ${money0(vals[i])}`; c.appendChild(tt); svg.appendChild(c);
+  });
+  keys.forEach((k,i)=>{ if(i%2||keys.length<7){const [yy,mm]=k.split('-');
+    const t=el('text',{x:pts[i][0],y:H-8,class:'tick','text-anchor':'middle'}); t.textContent=MON[+mm-1]; svg.appendChild(t);} });
+  host.appendChild(svg);
+}
+
+/* ---------- места ---------- */
+function placeChart(rs){
+  const host=document.getElementById('ch-place'); host.innerHTML='';
+  const agg={}; rs.forEach(r=>{const k=r.place||r.brand; agg[k]=(agg[k]||0)+r.total;});
+  const rows=Object.entries(agg).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  const max=Math.max(...rows.map(r=>r[1]),1);
+  host.innerHTML = rows.map(([k,v])=>`<div class="hbrow"><div class="t"><span title="${k}" style="max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${k}</span><b>${money0(v)}</b></div>
+     <div class="hbar"><i style="width:${(v/max*100).toFixed(1)}%"></i></div></div>`).join('');
+}
+
+/* ---------- часы ---------- */
+function hoursChart(rs){
+  const host=document.getElementById('ch-hours'); host.innerHTML='';
+  const c=new Array(24).fill(0); rs.forEach(r=>{const h=+((r.t||'00:00').slice(0,2)); if(!isNaN(h)) c[h]++;});
+  const W=320,H=150,P={l:22,r:8,t:10,b:20};
+  const max=Math.max(...c,1)*1.15, iw=W-P.l-P.r, ih=H-P.t-P.b, bw=iw/24*0.72;
+  const svg=el('svg',{viewBox:`0 0 ${W} ${H}`});
+  [[0,Math.round(max/1.15)],[1,0]].forEach(([f,val])=>{
+    const y=P.t+ih-ih*f;
+    svg.appendChild(el('line',{x1:P.l,x2:W-P.r,y1:y,y2:y,class:'axis'}));
+    const t=el('text',{x:P.l-5,y:y+3.5,class:'tick','text-anchor':'end'}); t.textContent=val; svg.appendChild(t);
+  });
+  c.forEach((v,i)=>{
+    const h=ih*(v/max);
+    const r=el('rect',{x:P.l+iw*i/24+(iw/24-bw)/2,y:P.t+ih-h,width:bw,height:Math.max(h,1),rx:2,
+      fill: v? '#a78bfa':'#1b2330',class:'bar'});
+    const tt=el('title'); tt.textContent=`${String(i).padStart(2,'0')}:00 — ${v} ${plural(v,['чек','чека','чеков'])}`; r.appendChild(tt); svg.appendChild(r);
+    if(i%6===0){const t=el('text',{x:P.l+iw*i/24+iw/48,y:H-6,class:'tick','text-anchor':'middle'}); t.textContent=i+':00'; svg.appendChild(t);}
+  });
+  host.appendChild(svg);
+}
+
+/* ---------- цена товара ---------- */
+function priceChart(){
+  const sel=document.getElementById('itemSel');
+  const opts=DATA.series.map(s=>`<option value="${s.norm}">${s.name} — ${s.points.length} покупок</option>`).join('');
+  sel.innerHTML=opts;
+  if(!state.item && DATA.series.length) state.item=DATA.series[0].norm;
+  if(state.item) sel.value=state.item;
+  sel.onchange=()=>{state.item=sel.value; priceChart();};
+  const host=document.getElementById('ch-price'); host.innerHTML='';
+  const s=DATA.series.find(x=>x.norm===state.item); if(!s) return;
+  const P={l:44,r:12,t:14,b:24}, W=520, H=200, iw=W-P.l-P.r, ih=H-P.t-P.b;
+  const ps=s.points, min=Math.min(...ps.map(p=>p.p))*0.96, max=Math.max(...ps.map(p=>p.p))*1.04;
+  const X=i=>P.l+(ps.length>1?iw*i/(ps.length-1):iw/2), Y=v=>P.t+ih-ih*((v-min)/((max-min)||1));
+  const svg=el('svg',{viewBox:`0 0 ${W} ${H}`});
+  [0,.5,1].forEach(f=>{const y=P.t+ih-ih*f;
+    svg.appendChild(el('line',{x1:P.l,x2:W-P.r,y1:y,y2:y,class:'axis'}));
+    const t=el('text',{x:P.l-6,y:y+3.5,class:'tick','text-anchor':'end'});
+    t.textContent=(min+(max-min)*f).toFixed(0); svg.appendChild(t);});
+  svg.appendChild(el('path',{d:'M'+ps.map((p,i)=>`${X(i)} ${Y(p.p)}`).join(' L'),fill:'none',stroke:'#5eead4','stroke-width':2}));
+  ps.forEach((p,i)=>{
+    const c=el('circle',{cx:X(i),cy:Y(p.p),r:3.4,fill:'#0d1014',stroke:'#5eead4','stroke-width':2});
+    const tt=el('title'); tt.textContent=`${p.d}: ${p.p.toFixed(2)} ₽ × ${p.q}`; c.appendChild(tt); svg.appendChild(c);
+  });
+  const stepLbl = Math.max(1, Math.ceil(ps.length/6));
+  ps.forEach((p,i)=>{ if(i%stepLbl===0||i===ps.length-1){const t=el('text',{x:X(i),y:H-7,class:'tick','text-anchor':'middle'});
+    t.textContent=p.d.slice(8,10)+'.'+p.d.slice(5,7); svg.appendChild(t);} });
+  host.appendChild(svg);
+}
+
+/* ---------- инфляция ---------- */
+function infl(rs){
+  const host=document.getElementById('infl');
+  const its=itemsOf(rs);
+  const by={}; its.forEach(i=>{(by[i.norm]=by[i.norm]||[]).push(i);});
+  const diffs=[];
+  Object.entries(by).forEach(([k,v])=>{
+    if(v.length<2) return;
+    v.sort((a,b)=>a.d>b.d?1:-1);
+    const a=v[0], b=v[v.length-1];
+    if(a.d===b.d) return;
+    const ps=v.map(x=>x.p).filter(Boolean); if(ps.length<2) return;
+    const m=med(ps);
+    if(ps.some(x=>x<m*0.4)) return;      // промо-цена ломает сравнение
+    const pa=a.p, pb=b.p;
+    if(!pa||!pb) return;
+    diffs.push({name:a.n, from:a.d, to:b.d, pa, pb, pct:(pb/pa-1)*100, q:v.length});
+  });
+  diffs.sort((a,b)=>b.pct-a.pct);
+  const inflated=diffs.filter(d=>d.pct>2), defl=diffs.filter(d=>d.pct<-2);
+  const avg=diffs.length? med(diffs.map(d=>d.pct)) : 0;
+  host.innerHTML = `
+    <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px">
+      <div><div class="kpi" style="padding:10px 14px"><div class="l">Медианный рост</div>
+        <div class="v" style="font-size:20px;color:${avg>0?'#f87171':'#34d399'}">${avg>0?'+':''}${num(avg,1)}%</div></div></div>
+      <div><div class="kpi" style="padding:10px 14px"><div class="l">Подорожали</div>
+        <div class="v" style="font-size:20px">${inflated.length}<span style="font-size:12px;color:#8b99ad"> / ${diffs.length}</span></div></div></div>
+      <div><div class="kpi" style="padding:10px 14px"><div class="l">Подешевели</div>
+        <div class="v" style="font-size:20px;color:#34d399">${defl.length}</div></div></div>
+    </div>
+    <div class="scroll" style="max-height:230px"><table><thead><tr>
+      <th>Товар</th><th class="num">Было</th><th class="num">Стало</th><th class="num">Δ</th></tr></thead><tbody>
+      ${diffs.slice(0,14).map(d=>`<tr><td style="font-size:12px">${d.name}<span class="cat-tag">${d.q}×</span></td>
+        <td class="num" style="color:#8b99ad">${d.pa.toFixed(2)}</td>
+        <td class="num">${d.pb.toFixed(2)}</td>
+        <td class="num" style="color:${d.pct>0?'#f87171':'#34d399'}">${d.pct>0?'+':''}${num(d.pct,0)}%</td></tr>`).join('')}
+      </tbody></table></div>`;
+}
+
+/* ---------- аномалии ---------- */
+function anoms(){
+  const host=document.getElementById('anoms');
+  host.innerHTML = DATA.anomalies.map(a=>`<div class="a ${a.lvl}">
+    <div class="ic">${a.icon||'•'}</div><div><div class="tt">${a.title}</div><div class="dd">${a.text}</div></div></div>`).join('')
+    || '<div class="muted">Ничего подозрительного не найдено.</div>';
+}
+
+/* ---------- топ товаров ---------- */
+function topItems(rs){
+  const tb=document.querySelector('#topItems tbody');
+  const its=itemsOf(rs), agg={};
+  its.forEach(i=>{const k=i.norm; (agg[k]=agg[k]||{n:i.n,q:0,s:0,c:i.c}).q+=i.q; agg[k].s+=i.t;});
+  const rows=Object.entries(agg).sort((a,b)=>b[1].s-a[1].s).slice(0,40);
+  tb.innerHTML = rows.map(([k,v])=>`<tr><td style="font-size:12px" title="${v.n}"><span style="display:inline-block;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom">${v.n}</span><span class="cat-tag">${v.c}</span></td>
+    <td class="num">${v.q.toFixed(v.q%1?2:0)}</td><td class="num">${Math.round(v.s)}</td>
+    <td class="num" style="color:#8b99ad">${(v.s/v.q).toFixed(2)}</td></tr>`).join('')
+    || '<tr><td colspan="4" class="muted">Нет данных под фильтр</td></tr>';
+}
+
+/* ---------- таблица чеков ---------- */
+function receiptsTable(rs){
+  const tb=document.querySelector('#recs tbody');
+  document.getElementById('cnt').textContent = `— показано ${rs.length} из ${DATA.receipts.length}`;
+  tb.innerHTML = rs.map(r=>{
+    const open = state.open.has(r.id);
+    const head = `<tr class="rec ${open?'open':''}" data-id="${r.id}">
+      <td style="white-space:nowrap"><span class="chev">▸</span> ${ruDate(r.d)}</td>
+      <td class="num">${r.t||''}</td>
+      <td>${r.brand}</td>
+      <td class="muted" title="${r.place||''}" style="font-size:11.5px;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.place||''}</td>
+      <td class="num">${r.items.length}</td>
+      <td class="num"><b>${r.total.toFixed(2)}</b>${r.disc>0?`<div style="font-size:10.5px;color:#34d399">−${r.disc.toFixed(2)}</div>`:''}</td></tr>`;
+    if(!open) return head;
+    const rows = r.items.map(i=>`<div class="item">
+        <span class="nm">${i.n}<span class="cat-tag">${i.c}</span></span>
+        <span class="qt">${i.q%1?i.q.toFixed(3):i.q} × ${i.p!=null?i.p.toFixed(2):'—'}${(i.pr&&i.p&&i.pr>i.p+0.001)?` <s style="color:#5d6b7d">${i.pr.toFixed(2)}</s>`:''}</span>
+        <span class="pr">${i.t.toFixed(2)}</span></div>`).join('');
+    return head + `<tr><td colspan="6" style="padding:0 8px 10px 8px"><div class="items">${rows}
+      <div class="muted" style="margin-top:8px;font-size:11px">ФД ${r.fd||'—'} · ФПД ${r.fpd||'—'} · ИНН ${r.inn||'—'} · оплата: ${r.card?`карта ${r.card.toFixed(2)}`:''}${r.cash?` нал. ${r.cash.toFixed(2)}`:''}</div></div></td></tr>`;
+  }).join('');
+  tb.querySelectorAll('tr.rec').forEach(tr=>tr.onclick=()=>{
+    const id=tr.dataset.id;
+    state.open.has(id)?state.open.delete(id):state.open.add(id);
+    receiptsTable(filtered());
+  });
+}
+
+function render(){
+  const rs = filtered(), its = itemsOf(rs);
+  kpis(rs, its);
+  monthChart(rs); catChart(rs); avgChart(rs); placeChart(rs); hoursChart(rs);
+  topItems(rs); receiptsTable(rs);
+  infl(rs);
+}
+function boot(){
+  document.getElementById('subtitle').textContent =
+    `период ${ruDate(DATA.period.from)} — ${ruDate(DATA.period.to)} · источник: история покупок X5 Клуб`;
+  document.getElementById('src').textContent = DATA.source;
+  document.getElementById('foot').innerHTML =
+    `Данные: ${DATA.receipts.length} ${plural(DATA.receipts.length,['покупка','покупки','покупок'])} из истории X5 Клуб, `+
+    `${DATA.receipts.reduce((a,r)=>a+r.items.length,0)} ${plural(DATA.receipts.reduce((a,r)=>a+r.items.length,0),['позиция','позиции','позиций'])}, `+
+    `${DATA.months.length} ${plural(DATA.months.length,['месяц','месяца','месяцев'])} в периоде. Собрано ${DATA.generated}.<br>`+
+    `Обновление: <code>python refresh.py 12</code> — докачивает историю X5 Клуб и пересобирает дашборд (cookie берётся из свежего HAR в папке har/).`;
+  const mSel=document.getElementById('month');
+  mSel.innerHTML = '<option value="all">Все месяцы</option>' +
+    DATA.months.map(m=>{const [y,mm]=m.split('-');return `<option value="${m}">${MON[+mm-1]} ${y}</option>`;}).join('');
+  mSel.onchange=()=>{state.month=mSel.value; render();};
+  const cSel=document.getElementById('cat');
+  cSel.innerHTML='<option value="all">Все категории</option>'+
+    DATA.cats.map(c=>`<option value="${c}">${c}</option>`).join('');
+  cSel.onchange=()=>{state.cat=cSel.value; render();};
+  document.getElementById('q').oninput=e=>{state.q=e.target.value; render();};
+  document.getElementById('reset').onclick=()=>{
+    state.q='';state.month='all';state.cat='all';
+    document.getElementById('q').value='';mSel.value='all';cSel.value='all';render();};
+  priceChart(); anoms(); render();
+}
+boot();
