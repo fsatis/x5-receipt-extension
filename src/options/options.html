@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>X5 Spend Analytics — настройки</title>
+<style>
+  body { max-width: 640px; margin: 30px auto; padding: 0 16px; font: 14px system-ui, sans-serif;
+         background: #14161b; color: #e8e6e3; }
+  h1 { font-size: 18px; }
+  section { background: #1c2028; border-radius: 12px; padding: 16px; margin: 14px 0; }
+  .row { display: flex; gap: 10px; align-items: center; margin: 10px 0; }
+  button { padding: 8px 14px; border: 0; border-radius: 8px; background: #4c8bf5;
+           color: #fff; font-weight: 600; cursor: pointer; }
+  button.ghost { background: #2a2e37; color: #c9cdd3; }
+  #out { font-size: 13px; color: #9aa0a6; white-space: pre-wrap; min-height: 20px; }
+  .err { color: #ef5350 !important; }
+  label { display: flex; gap: 8px; align-items: center; }
+  input { width: 80px; background: #2a2e37; border: 1px solid #3a3f4b; color: #e8e6e3;
+          border-radius: 6px; padding: 5px 8px; }
+  a { color: #7fb0ff; }
+</style>
+</head>
+<body>
+  <h1>Настройки · Аналитика X5</h1>
+
+  <section>
+    <b>Доступ к X5 Клуб</b>
+    <p>Расширение использует сессию этого браузера на x5club.ru — отдельно вводить
+       cookie не нужно. Если синхронизация падает с ошибкой доступа:</p>
+    <p>1. Откройте <a href="https://x5club.ru" target="_blank">x5club.ru</a> в этом браузере<br>
+       2. Войдите в аккаунт (номер телефона → код)<br>
+       3. Вернитесь сюда и нажмите «Проверить»</p>
+    <div class="row">
+      <button id="check">Проверить</button>
+      <button id="sync" class="ghost">Синхронизировать сейчас</button>
+    </div>
+    <div class="row">
+      <label>Глубина истории, месяцев: <input id="months" type="number" min="1" max="60" value="12"></label>
+    </div>
+    <div id="out"></div>
+  </section>
+
+  <section>
+    <b>Данные</b>
+    <p>Чеки и позиции хранятся локально в этом браузере (IndexedDB). Ничего не
+       отправляется ни на какие серверы, кроме x5club.ru.</p>
+    <div class="row"><button id="wipe" class="ghost">Стереть локальные данные</button></div>
+  </section>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>

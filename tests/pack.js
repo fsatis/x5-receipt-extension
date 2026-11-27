@@ -1,0 +1,44 @@
+// Упаковка релиза: x5-spend-analytics-v<версия>.zip — содержимое папки в корне архива
+// (после распаковки выбранная папка сразу содержит manifest.json).
+// Запуск: node tests/pack.js   (версия берётся из manifest.json)
+import { execSync } from "child_process";
+import { readFileSync, readdirSync, statSync, mkdirSync, copyFileSync } from "fs";
+import { join, dirname } from "path";
+import { fileURLToPath } from "url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const version = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8")).version;
+const out = join(root, `x5-spend-analytics-v${version}.zip`);
+
+const SKIP_DIRS = new Set(["node_modules", "tests", ".git", ".release"]);
+const SKIP_FILES = new Set([".gitignore", "package-lock.json"]);
+
+function walk(dir, base = "") {
+  const files = [];
+  for (const name of readdirSync(dir)) {
+    if (SKIP_DIRS.has(name) || SKIP_FILES.has(name)) continue;
+    const p = join(dir, name);
+    const rel = base ? `${base}/${name}` : name;
+    if (statSync(p).isDirectory()) files.push(...walk(p, rel));
+    else files.push(rel);
+  }
+  return files;
+}
+
+execSync(`rm -f "${out}"`);
+const staging = join(root, ".release");
+execSync(`rm -rf "${staging}" && mkdir "${staging}"`);
+for (const rel of walk(root)) {
+  const dst = join(staging, rel);
+  mkdirSync(dirname(dst), { recursive: true });
+  copyFileSync(join(root, rel), dst);
+}
+// zip через PowerShell Compress-Archive: внешнего zip.exe на Windows может не быть
+const psStaging = staging.replace(/'/g, "''");
+const psOut = out.replace(/'/g, "''");
+execSync(
+  `powershell -NoProfile -Command "Compress-Archive -Path '${psStaging}\\*' -DestinationPath '${psOut}' -Force"`,
+  { stdio: "inherit" },
+);
+execSync(`rm -rf "${staging}"`);
+console.log("релиз:", out);

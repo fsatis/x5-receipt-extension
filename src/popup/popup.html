@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>X5 Spend Analytics</title>
+<style>
+  body { width: 280px; margin: 0; padding: 14px; font: 13px system-ui, sans-serif;
+         background: #14161b; color: #e8e6e3; }
+  h1 { font-size: 15px; margin: 0 0 10px; }
+  .row { display: flex; justify-content: space-between; margin: 6px 0; color: #9aa0a6; }
+  .row b { color: #e8e6e3; font-weight: 600; }
+  button { width: 100%; margin-top: 10px; padding: 8px; border: 0; border-radius: 8px;
+           background: #4c8bf5; color: #fff; font-weight: 600; cursor: pointer; }
+  button.ghost { background: #2a2e37; color: #c9cdd3; }
+  #status { margin-top: 8px; font-size: 12px; color: #9aa0a6; min-height: 15px; }
+  .err { color: #ef5350 !important; }
+  a { color: #7fb0ff; text-decoration: none; }
+</style>
+</head>
+<body>
+  <h1>Аналитика покупок X5</h1>
+  <div class="row"><span>Чеков</span><b id="count">—</b></div>
+  <div class="row"><span>Синхронизация</span><b id="last">—</b></div>
+  <div class="row"><span>Статус</span><b id="status">готово</b></div>
+  <button id="sync">Обновить</button>
+  <button id="dash" class="ghost">Открыть дашборд</button>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

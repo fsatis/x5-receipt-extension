@@ -1,0 +1,14 @@
+{
+  "name": "x5-spend-analytics-extension",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/run_tests.js",
+    "fixture": "node tests/make_fixture.js",
+    "pack": "node tests/pack.js"
+  },
+  "dependencies": {
+    "turbo-stream": "2.4.1"
+  }
+}
