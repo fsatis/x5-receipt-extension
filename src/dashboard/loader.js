@@ -125,8 +125,9 @@ function anomalies(recs, series) {
       let line = `строка чека: ${top.name} — ${money(top.total)}`;
       if ((top.qty || 1) > 1 && top.unitPrice) line += ` = ${top.qty} × ${money(top.unitPrice)}`;
       line += ` (${topR.receiptDate}, ${topR.brand})`;
+      // перевод строки, а не <br>: аномалии попадают на дашборд через esc()
       if (pricey && pricey.unitPrice)
-        line += `<br>цена за единицу: ${pricey.name.slice(0, 60)} — ${money(pricey.unitPrice)}/${pricey.unit || "шт"} (${priceyR.receiptDate})`;
+        line += `\nцена за единицу: ${pricey.name.slice(0, 60)} — ${money(pricey.unitPrice)}/${pricey.unit || "шт"} (${priceyR.receiptDate})`;
       out.push({ lvl: "ok", icon: "💸", title: "Самое дорогое в чеках", text: line });
     }
   }
