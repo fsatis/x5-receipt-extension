@@ -60,4 +60,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   showProgress(changes.syncProgress.newValue);
 });
 
+// версия берётся из manifest.json, чтобы бейдж в попапе всегда совпадал с реальной
+$("ver").textContent = `v${chrome.runtime.getManifest().version}`;
+
 refresh();
