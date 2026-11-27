@@ -10,6 +10,24 @@ const API_URL = "https://x5club.ru/lk/history.data";
 const REFRESH_URL = "https://x5club.ru/auth/refresh";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
 
+// ---------- паузы с keepalive ----------
+// MV3 убивает service worker после ~30 с простоя: длинный setTimeout не спасает,
+// Chrome активно завершает «спящий» воркер посреди синка. Спим кусками по 15 с,
+// между кусками вызов chrome.storage сбрасывает idle-таймер. В офлайн-тестах
+// (Node) chrome нет — просто спим.
+const KEEPALIVE_STEP_MS = 15000;
+async function sleep(ms) {
+  let left = ms;
+  while (left > 0) {
+    const wait = Math.min(KEEPALIVE_STEP_MS, left);
+    await new Promise((r) => setTimeout(r, wait));
+    left -= wait;
+    if (left > 0 && typeof chrome !== "undefined" && chrome.storage?.local) {
+      try { await chrome.storage.local.get("__keepalive"); } catch { /* ignore */ }
+    }
+  }
+}
+
 export class X5AuthError extends Error {
   constructor(msg) { super(msg); this.name = "X5AuthError"; }
 }
@@ -121,7 +139,7 @@ export async function sync({ months = 12, from, to, networks = DEFAULT_NETWORKS,
           log(`месяц ${mFrom}..${mTo} не загрузился: ${e && e.message || e}`);
         } else {
           log(`месяц ${mFrom}: попытка ${attempt} упала (${e && e.message || e}), повтор через 60 с`);
-          await new Promise((r) => setTimeout(r, 60000));
+          await sleep(60000); // пауза с keepalive: не даём MV3 убить воркер
         }
       }
     }
@@ -144,7 +162,7 @@ async function syncMonth(db, mFrom, mTo, { networks, maxPages, delayMs, stats, l
   const seen = new Set();
   let got = 0;
   for (let page = 0; page < maxPages; page++) {
-    if (page) await new Promise((r) => setTimeout(r, delayMs));
+    if (page) await sleep(delayMs);
     const payload = await fetchPage(page, mFrom, mTo, networks);
     const recs = payload.receipts;
     if (!recs.length) break;
@@ -220,13 +238,20 @@ export async function loadAll() {
   });
   receipts.sort((a, b) =>
     (a.receiptDate + (a.receiptTime || "")).localeCompare(b.receiptDate + (b.receiptTime || "")));
+  // позиции одним проходом и группировкой по receiptId: раньше на каждый чек
+  // открывалась отдельная транзакция по индексу — на больших базах это заметно медленнее
+  const items = await new Promise((resolve, reject) => {
+    const req = db.transaction("items").objectStore("items").getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  const byReceipt = new Map();
+  for (const it of items) {
+    if (!byReceipt.has(it.receiptId)) byReceipt.set(it.receiptId, []);
+    byReceipt.get(it.receiptId).push(it);
+  }
   for (const r of receipts) {
-    r.items = await new Promise((resolve, reject) => {
-      const idx = db.transaction("items").objectStore("items").index("receipt");
-      const req = idx.getAll(IDBKeyRange.only(r.id));
-      req.onsuccess = () => resolve(req.result.sort((a, b) => a.lineNo - b.lineNo));
-      req.onerror = () => reject(req.error);
-    });
+    r.items = (byReceipt.get(r.id) || []).sort((a, b) => a.lineNo - b.lineNo);
   }
   return receipts;
 }

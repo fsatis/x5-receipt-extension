@@ -6,7 +6,9 @@
 <style>
   body { max-width: 640px; margin: 30px auto; padding: 0 16px; font: 14px system-ui, sans-serif;
          background: #14161b; color: #e8e6e3; }
-  h1 { font-size: 18px; }
+  h1 { font-size: 18px; display: flex; align-items: center; gap: 10px; }
+  .ver { font-size: 11px; font-weight: 600; color: #5eead4; background: #1d2530;
+         border: 1px solid #2a2e37; border-radius: 999px; padding: 1px 7px; }
   section { background: #1c2028; border-radius: 12px; padding: 16px; margin: 14px 0; }
   .row { display: flex; gap: 10px; align-items: center; margin: 10px 0; }
   button { padding: 8px 14px; border: 0; border-radius: 8px; background: #4c8bf5;
@@ -17,11 +19,12 @@
   label { display: flex; gap: 8px; align-items: center; }
   input { width: 80px; background: #2a2e37; border: 1px solid #3a3f4b; color: #e8e6e3;
           border-radius: 6px; padding: 5px 8px; }
+  .note { font-size: 12px; color: #8b93a1; margin: 4px 0 0; }
   a { color: #7fb0ff; }
 </style>
 </head>
 <body>
-  <h1>Настройки · Аналитика X5</h1>
+  <h1>Настройки · Аналитика X5 <span class="ver" id="ver"></span></h1>
 
   <section>
     <b>Доступ к X5 Клуб</b>
@@ -37,6 +40,8 @@
     <div class="row">
       <label>Глубина истории, месяцев: <input id="months" type="number" min="1" max="60" value="12"></label>
     </div>
+    <p class="note">Глубина сохраняется автоматически и применяется ко всему: кнопке
+       «Обновить» в попапе и автообновлению каждые 6 часов.</p>
     <div id="out"></div>
   </section>
 

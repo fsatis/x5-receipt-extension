@@ -62,7 +62,6 @@ function msk(dtStr) {
   if (s.length === 10) return [s, null];
   const d = new Date(s);
   if (isNaN(d.getTime())) return [s.slice(0, 10), null];
-  const msk = new Date(d.getTime() + (3 * 60 - (-d.getTimezoneOffset() % 60)) * 60000);
   const mskDate = new Date(d.toLocaleString("en-US", { timeZone: "Europe/Moscow" }));
   const pad = (n) => String(n).padStart(2, "0");
   return [

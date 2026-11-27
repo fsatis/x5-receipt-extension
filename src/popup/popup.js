@@ -1,5 +1,3 @@
-import { loadAll } from "../logic/sync.js";
-
 const $ = (id) => document.getElementById(id);
 
 function fmt(iso) {
@@ -13,6 +11,12 @@ function setStatus(text, isErr = false) {
   $("status").classList.toggle("err", isErr);
 }
 
+function markHint(show) {
+  // подсказка про вход на x5club.ru показывается, только когда есть ошибка,
+  // частичный провал или база пуста — в спокойном состоянии она только шумит
+  document.body.classList.toggle("show-hint", !!show);
+}
+
 function showProgress(p) {
   // p: {done, total, month} | null
   const bar = $("bar"), fill = bar.querySelector("i");
@@ -23,36 +27,49 @@ function showProgress(p) {
 }
 
 async function refresh() {
-  const { lastSync, error, lastResult } = await chrome.runtime.sendMessage({ type: "meta" });
-  $("last").textContent = fmt(lastSync);
-  if (lastResult && lastResult.partial)
-    setStatus(`частично: всего ${lastResult.total}; ${error || "ошибка"}`, true);
-  else if (error) setStatus(error, true);
-  else setStatus("готово");
   try {
-    const recs = await loadAll();
-    $("count").textContent = String(recs.length);
-  } catch { $("count").textContent = "0"; }
+    const meta = await chrome.runtime.sendMessage({ type: "meta" });
+    $("last").textContent = fmt(meta.lastSync);
+    const err = meta.error;
+    const partial = !!(meta.lastResult && meta.lastResult.partial);
+    if (partial && err && meta.lastResult.total > 0)
+      setStatus(`частично: всего ${meta.lastResult.total}; ${err}`, true);
+    else if (err) setStatus(err, true);
+    else setStatus("готово");
+    // счётчик приходит из meta (count() по базе) — раньше ради одной цифры
+    // грузились все чеки со всеми позициями
+    $("count").textContent = String(meta.count ?? "—");
+    markHint(!!err || partial || !meta.count);
+  } catch (e) {
+    setStatus(`фон недоступен: ${String(e && e.message || e)}`, true);
+    $("count").textContent = "—";
+    markHint(true);
+  }
 }
 
 $("sync").addEventListener("click", async () => {
   $("sync").disabled = true;
   setStatus("обновляю…");
-  showProgress({ done: 0, total: 12, month: "…" });
-  const r = await chrome.runtime.sendMessage({ type: "sync", months: 12, openDashboard: true });
+  // глубина истории — общая с настройками (и с автообновлением)
+  const months = Math.max(1, Math.min(60,
+    Number((await chrome.storage.local.get("months")).months) || 12));
+  showProgress({ done: 0, total: months, month: "…" });
+  const r = await chrome.runtime.sendMessage({ type: "sync", months, openDashboard: true });
   showProgress(null);
   $("sync").disabled = false;
   if (r.ok && !r.res.partial)
     setStatus(`+${r.res.new} новых, всего ${r.res.total} — дашборд открыт в новой вкладке`);
-  else if (r.ok) // частичный успех: что-то загрузили, но часть месяцев упала
+  else if (r.ok && r.res.total > 0) // частичный успех: что-то загрузили, но часть месяцев упала
     setStatus(`частично: +${r.res.new} новых, всего ${r.res.total}. ${r.res.error}`, true);
-  else
-    setStatus(r.error, true);
+  else // полный провал: ничего не загрузилось — показываем ошибку как есть
+    setStatus(r.ok ? r.res.error : r.error, true);
   await refresh();
 });
 
 $("dash").addEventListener("click", () =>
   chrome.tabs.create({ url: chrome.runtime.getURL("src/dashboard/dashboard.html") }));
+
+$("opts").addEventListener("click", () => chrome.runtime.openOptionsPage());
 
 // прогресс пишет service worker во время синка
 chrome.storage.onChanged.addListener((changes, area) => {

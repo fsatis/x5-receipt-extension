@@ -42,6 +42,16 @@ export async function getMeta(key) {
   });
 }
 
+export async function countAll() {
+  // только количество чеков: дёшево, не тянет записи и позиции из базы
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const req = db.transaction("receipts").objectStore("receipts").count();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
 export async function wipe() {
   const db = await openDb();
   return new Promise((resolve, reject) => {
