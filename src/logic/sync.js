@@ -94,7 +94,7 @@ export async function check() {
 }
 
 // ---------- sync ----------
-export async function sync({ months = 12, from, to, networks = DEFAULT_NETWORKS, maxPages = 200, delayMs = 600, log = console.log } = {}) {
+export async function sync({ months = 12, from, to, networks = DEFAULT_NETWORKS, maxPages = 200, delayMs = 600, log = console.log, onProgress = null } = {}) {
   const today = new Date().toISOString().slice(0, 10);
   const toD = to || today;
   const fromD = from || new Date(Date.now() - Math.round(30.44 * months) * 86400000).toISOString().slice(0, 10);
@@ -102,36 +102,68 @@ export async function sync({ months = 12, from, to, networks = DEFAULT_NETWORKS,
   const db = await openDb();
   const stats = { new: 0, upd: 0, skipped: 0 };
   let discountSum = 0;
+  const monthErrors = [];
+  const ranges = monthRanges(fromD, toD);
 
-  for (const [mFrom, mTo] of monthRanges(fromD, toD)) {
-    const seen = new Set();
+  for (let mi = 0; mi < ranges.length; mi++) {
+    const [mFrom, mTo] = ranges[mi];
+    if (onProgress) onProgress({ done: mi, total: ranges.length, month: mFrom.slice(0, 7) });
+
+    // месяц: одна повторная попытка (разовые отказы X5/сети — норма), иначе падаем
     let got = 0;
-    for (let page = 0; page < maxPages; page++) {
-      if (page) await new Promise((r) => setTimeout(r, delayMs));
-      const payload = await fetchPage(page, mFrom, mTo, networks);
-      const recs = payload.receipts;
-      if (!recs.length) break;
-      const ids = recs.map((r) => String(r.rtlTxnId || r.fiscalNum || ""));
-      if (ids.length && ids.every((i) => !i || seen.has(i))) {
-        log(`X5 повторяет страницу ${page}, останавливаюсь`);
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        got = await syncMonth(db, mFrom, mTo, { networks, maxPages, delayMs, stats, log });
         break;
+      } catch (e) {
+        if (attempt === 2) {
+          monthErrors.push(`${mFrom.slice(0, 7)}: ${String(e && e.message || e)}`);
+          log(`месяц ${mFrom}..${mTo} не загрузился: ${e && e.message || e}`);
+        } else {
+          log(`месяц ${mFrom}: попытка ${attempt} упала (${e && e.message || e}), повтор через 60 с`);
+          await new Promise((r) => setTimeout(r, 60000));
+        }
       }
-      ids.forEach((i) => i && seen.add(i));
-      for (const raw of recs) {
-        const rec = normalize(raw);
-        if (!rec.receiptDate) { stats.skipped++; continue; }
-        const st = await putReceipt(db, rec);
-        stats[st]++;
-        discountSum += rec.discount || 0;
-      }
-      got += recs.length;
     }
-    log(`${mFrom}..${mTo}: ${got} чеков`);
+    void got;
   }
+  if (onProgress) onProgress({ done: ranges.length, total: ranges.length, month: "готово" });
 
   const total = await countReceipts(db);
   await saveMeta(db, { lastSync: new Date().toISOString(), logicVersion: LOGIC_VERSION });
-  return { ...stats, total, discountSum: Math.round(discountSum * 100) / 100, from: fromD, to: toD };
+  const partial = monthErrors.length > 0;
+  return {
+    ...stats, total,
+    discountSum: Math.round((stats.discountSum || 0) * 100) / 100,
+    from: fromD, to: toD,
+    partial, error: partial ? monthErrors.join("; ") : null,
+  };
+}
+
+async function syncMonth(db, mFrom, mTo, { networks, maxPages, delayMs, stats, log }) {
+  const seen = new Set();
+  let got = 0;
+  for (let page = 0; page < maxPages; page++) {
+    if (page) await new Promise((r) => setTimeout(r, delayMs));
+    const payload = await fetchPage(page, mFrom, mTo, networks);
+    const recs = payload.receipts;
+    if (!recs.length) break;
+    const ids = recs.map((r) => String(r.rtlTxnId || r.fiscalNum || ""));
+    if (ids.length && ids.every((i) => !i || seen.has(i))) {
+      log(`X5 повторяет страницу ${page}, останавливаюсь`);
+      break;
+    }
+    ids.forEach((i) => i && seen.add(i));
+    for (const raw of recs) {
+      const rec = normalize(raw);
+      if (!rec.receiptDate) { stats.skipped++; continue; }
+      const st = await putReceipt(db, rec);
+      stats[st]++;
+      stats.discountSum = (stats.discountSum || 0) + (rec.discount || 0);
+    }
+    got += recs.length;
+  }
+  return got;
 }
 
 // ---------- store helpers (в store.js лежит схема, тут — записи) ----------
