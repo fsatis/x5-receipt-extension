@@ -384,7 +384,7 @@ function boot(){
     DATA.months.map(m=>{const [y,mm]=m.split('-');return `<option value="${m}">${MON[+mm-1]} ${y}</option>`;}).join('');
   mSel.onchange=()=>{state.month=mSel.value; render();};
   const cSel=document.getElementById('cat');
-  cSel.innerHTML='<option value="all">Все категории</option>'+ 
+  cSel.innerHTML='<option value="all">Все категории</option>'+
     DATA.cats.map(c=>`<option value="${c}">${c}</option>`).join('');
   cSel.onchange=()=>{state.cat=cSel.value; render();};
   document.getElementById('q').oninput=e=>{state.q=e.target.value; render();};
