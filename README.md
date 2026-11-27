@@ -105,9 +105,19 @@ extension/
 │   │   └── store.js       # схема IndexedDB (receipts/items/meta)
 │   ├── popup/             # счётчик и кнопки
 │   ├── options/           # настройки и диагностика
-│   └── dashboard/         # template.html (общий с ПК) + loader.js
-└── tests/                 # офлайн-тесты + генератор fixture
+│   └── dashboard/
+│       ├── dashboard.html     # страница-загрузчик
+│       ├── loader.js          # IndexedDB -> buildData -> globalThis.__X5_DATA__
+│       ├── template.extension.html  # разметка БЕЗ inline-скрипта (CSP!)
+│       ├── main.js            # скрипт шаблона (генерируется tests/prepare.js)
+│       └── template.html      # оригинал с ПК-проекта, источник prepare.js
+└── tests/                 # офлайн-тесты, prepare.js, pack.js
 ```
+
+**Важно про CSP:** MV3 запрещает inline-скрипты (`script-src 'self'`), поэтому скрипт
+шаблона существует в двух формах: оригинал в `template.html` (для ПК, file://) и
+внешний `main.js` (для расширения). После любого обновления `template.html` запускать
+`node tests/prepare.js` — он перегенерирует `main.js` и `template.extension.html`.
 
 Логика — порт ПК-проекта `D:\Hermes\gmail_receipts` (`x5_sync.py`, `categories.py`,
 `build_dashboard.py`); правки семантики делать в Python-версии и переносить сюда,
