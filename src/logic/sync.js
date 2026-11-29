@@ -74,6 +74,12 @@ async function postHistory(page, dateFrom, dateTo, networks) {
   const text = await resp.text();
   if (resp.status >= 300 && resp.status < 400)
     throw new X5AuthError("X5 редиректит на логин — сессия мертва");
+  // мёртвая сессия на 202: X5 отдаёт turbo-stream, где внутри лежит redirect на /auth/...
+  // Проверяем СЫРОЙ текст до decode: после декодирования redirect попадает в массив
+  // (obj.redirect не существует), и ошибка уходила как «не найден список чеков» —
+  // sync гонял 13 месяцев по 2 минуты вместо мгновенного «нет входа».
+  if (text.includes('"redirect"') && text.includes('/auth/'))
+    throw new X5AuthError("нет входа в X5 Клуб — откройте x5club.ru и войдите в аккаунт");
   return decodeText(text);
 }
 
@@ -103,10 +109,12 @@ async function loggedIn() {
   const to = new Date().toISOString().slice(0, 10);
   const frm = new Date(Date.now() - 45 * 86400000).toISOString().slice(0, 10);
   const payload = await fetchPage(0, frm, to, DEFAULT_NETWORKS);
-  return payload.receipts.length;
+  return Array.isArray(payload && payload.receipts) ? payload.receipts.length : 0;
 }
 
 export async function check() {
+  // живая проверка доступа одним запросом: при мёртвой сессии X5 ответит
+  // 202+redirect — postHistory бросит X5AuthError, check пробросит его вверх
   const n = await loggedIn();
   return `cookie рабочий: получено ${n} чек(ов) на первой странице за 45 дней`;
 }

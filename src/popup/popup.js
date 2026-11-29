@@ -17,6 +17,25 @@ function setAuth(state, error) {
   const on = state === "fail";
   $("auth").classList.toggle("on", on);
   if (on && error) $("authMsg").textContent = error;
+  setMode(on ? "auth" : "sync"); // кнопка: «Авторизоваться» при fail, иначе «Обновить»
+}
+
+// --- режим главной кнопки: «Обновить» (синк) или «Авторизоваться» (открыть x5club.ru) ---
+let mode = "sync"; // "sync" | "auth"
+function setMode(m) {
+  mode = m;
+  $("sync").textContent = m === "auth" ? "Авторизоваться" : "Обновить";
+}
+
+async function probeAuth() {
+  // быстрый запрос первой страницы истории: при мёртвой сессии X5 ответит
+  // 202+redirect на /auth — check() бросит X5AuthError, и это честный «fail»
+  try {
+    await chrome.runtime.sendMessage({ type: "check" });
+    return "ok";
+  } catch (e) {
+    return "fail";
+  }
 }
 
 function markHint(show) {
@@ -67,6 +86,14 @@ async function refresh() {
 }
 
 $("sync").addEventListener("click", async () => {
+  // «Авторизоваться»: открыть x5club.ru в новой вкладке — вход решает всё,
+  // синк после входа запустит сам пользователь кнопкой «Обновить»
+  if (mode === "auth") {
+    chrome.tabs.create({ url: "https://x5club.ru/lk" });
+    setStatus("войдите на открывшейся странице и вернитесь сюда", false);
+    markHint(false);
+    return;
+  }
   $("sync").disabled = true;
   setStatus("обновляю…");
   markHint(false); // на время прогона серая подсказка не нужна — есть статус и прогресс
@@ -115,3 +142,16 @@ chrome.storage.local.get("syncProgress").then(({ syncProgress: p }) => {
 $("ver").textContent = `v${chrome.runtime.getManifest().version}`;
 
 refresh();
+
+// быстрый probe на открытии попапа, когда статус ещё «unknown» и данных нет:
+// один запрос вместо догадок — при мёртвой сессии сразу «fail» и кнопка «Авторизоваться»
+(async () => {
+  try {
+    const meta = await chrome.runtime.sendMessage({ type: "meta" });
+    if (meta.authState !== "unknown") return; // статус уже известен — не переспрашиваем
+    if (meta.count > 0) return;               // данные есть — доступ точно живой
+    $("status").textContent = "проверяю доступ…";
+    const state = await probeAuth(); // check() в background сам пишет authState:"ok"/"fail"
+    await refresh();
+  } catch { /* фон недоступен — refresh() уже показал ошибку */ }
+})();
