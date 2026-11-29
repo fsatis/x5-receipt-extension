@@ -11,14 +11,20 @@ const version = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8")).ve
 const out = join(root, `x5-spend-analytics-v${version}.zip`);
 
 const SKIP_DIRS = new Set(["node_modules", "tests", ".git", ".release"]);
-const SKIP_FILES = new Set([".gitignore", "package-lock.json"]);
+const SKIP_FILES = new Set([".gitignore", "package-lock.json", "Thumbs.db", ".DS_Store"]);
+// мусор сборки не должен попадать в релизный zip: прошлая сборка утащила в архив
+// старый zip и заметки (RELEASE_NOTES_*.md) из корня репо — в расширении им не место
+function isJunk(rel) {
+  return rel.endsWith(".zip") || rel.endsWith(".crx") || rel.endsWith(".pem")
+    || rel.startsWith("RELEASE_NOTES_");
+}
 
 function walk(dir, base = "") {
   const files = [];
   for (const name of readdirSync(dir)) {
-    if (SKIP_DIRS.has(name) || SKIP_FILES.has(name)) continue;
     const p = join(dir, name);
     const rel = base ? `${base}/${name}` : name;
+    if (SKIP_DIRS.has(name) || SKIP_FILES.has(name) || isJunk(rel)) continue;
     if (statSync(p).isDirectory()) files.push(...walk(p, rel));
     else files.push(rel);
   }
