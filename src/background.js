@@ -4,6 +4,11 @@ import { getMeta, countAll } from "./logic/store.js";
 
 const ALARM = "x5-daily-sync";
 
+// воркер только что (пере)запустился — значит активного синка нет: любой висящий
+// syncProgress — протухший хвост убитого MV3-воркера. Убираем, чтобы попап не рисовал
+// бар «2 из 13» рядом со статусом «нет входа»
+chrome.storage.local.remove("syncProgress").catch(() => {});
+
 // глубина истории: её хранит страница «Настройки» (chrome.storage.local.months).
 // Одно значение используют popup, автообновление и «Синхронизировать сейчас» без явного months.
 async function getMonths() {
@@ -79,7 +84,7 @@ async function runSync(reason, { openDashboard = false } = {}) {
 
 // ручной синк для popup: частичный провал не бросается, а возвращается
 // с флагом partial (что-то уже загружено — пользователь должен это видеть)
-async function syncSafe({ months, openDashboard = false }) {
+async function syncSafe({ months, openDashboard: openDash = false }) {
   const onProgress = (p) =>
     chrome.storage.local.set({ syncProgress: { ...p, at: Date.now() } }).catch(() => {});
   try {
@@ -93,7 +98,10 @@ async function syncSafe({ months, openDashboard = false }) {
       lastSyncResult: res, syncProgress: null,
     });
     await setAuthState(res.authError ? "fail" : "ok", res.authError);
-    if (openDashboard) openDashboard();
+    // ВАЖНО: параметр openDashboard затенял глобальную функцию openDashboard() —
+    // вызов openDashboard() падал «is not a function» ПОСЛЕ успешного синка,
+    // и popup показывал ошибку вместо результата
+    if (openDash) openDashboard();
     return res;
   } catch (e) {
     // месяц упал полностью: то, что успело загрузиться, осталось в базе

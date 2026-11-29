@@ -143,15 +143,15 @@ $("ver").textContent = `v${chrome.runtime.getManifest().version}`;
 
 refresh();
 
-// быстрый probe на открытии попапа, когда статус ещё «unknown» и данных нет:
-// один запрос вместо догадок — при мёртвой сессии сразу «fail» и кнопка «Авторизоваться»
+// быстрый probe на открытии попапа, когда статус не «ok»:
+// один запрос вместо догадок — застарелый «fail» (юзер уже вошёл на x5club.ru)
+// превращается в «ok» и кнопка сама возвращается к «Обновить»; и наоборот
 (async () => {
   try {
     const meta = await chrome.runtime.sendMessage({ type: "meta" });
-    if (meta.authState !== "unknown") return; // статус уже известен — не переспрашиваем
-    if (meta.count > 0) return;               // данные есть — доступ точно живой
+    if (meta.authState === "ok") return;      // доступ подтверждён — не дёргаем X5
     $("status").textContent = "проверяю доступ…";
-    const state = await probeAuth(); // check() в background сам пишет authState:"ok"/"fail"
+    await probeAuth(); // check() в background сам пишет authState:"ok"/"fail" → onChanged обновит UI
     await refresh();
   } catch { /* фон недоступен — refresh() уже показал ошибку */ }
 })();
