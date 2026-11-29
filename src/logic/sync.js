@@ -112,6 +112,9 @@ export async function check() {
 }
 
 // ---------- sync ----------
+// Важно: sync() НЕ бросает auth-ошибки — она собирает их по месяцам в monthErrors
+// и возвращает текст первой auth-ошибки в authError. Статус входа из результата
+// пишет service worker (chrome.storage); сам sync остаётся чистым и тестируемым в Node.
 export async function sync({ months = 12, from, to, networks = DEFAULT_NETWORKS, maxPages = 200, delayMs = 600, log = console.log, onProgress = null } = {}) {
   const today = new Date().toISOString().slice(0, 10);
   const toD = to || today;
@@ -121,6 +124,7 @@ export async function sync({ months = 12, from, to, networks = DEFAULT_NETWORKS,
   const stats = { new: 0, upd: 0, skipped: 0 };
   let discountSum = 0;
   const monthErrors = [];
+  let authError = null; // текст первой X5AuthError за прогон — для статуса входа в попапе
   const ranges = monthRanges(fromD, toD);
 
   for (let mi = 0; mi < ranges.length; mi++) {
@@ -135,8 +139,10 @@ export async function sync({ months = 12, from, to, networks = DEFAULT_NETWORKS,
         break;
       } catch (e) {
         if (attempt === 2) {
-          monthErrors.push(`${mFrom.slice(0, 7)}: ${String(e && e.message || e)}`);
-          log(`месяц ${mFrom}..${mTo} не загрузился: ${e && e.message || e}`);
+          const msg = String(e && e.message || e);
+          monthErrors.push(`${mFrom.slice(0, 7)}: ${msg}`);
+          if (!authError && e instanceof X5AuthError) authError = msg;
+          log(`месяц ${mFrom}..${mTo} не загрузился: ${msg}`);
         } else {
           log(`месяц ${mFrom}: попытка ${attempt} упала (${e && e.message || e}), повтор через 60 с`);
           await sleep(60000); // пауза с keepalive: не даём MV3 убить воркер
@@ -155,6 +161,7 @@ export async function sync({ months = 12, from, to, networks = DEFAULT_NETWORKS,
     discountSum: Math.round((stats.discountSum || 0) * 100) / 100,
     from: fromD, to: toD,
     partial, error: partial ? monthErrors.join("; ") : null,
+    authError, // null — доступ не отвергался; текст — почему X5 не пустил
   };
 }
 

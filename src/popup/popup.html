@@ -13,6 +13,13 @@
             white-space: nowrap; }
   h1 .stores { display: block; font-size: 11px; font-weight: 400; color: #8b93a1;
                margin-top: 3px; }
+  #auth { display: none; margin: 0 0 8px; padding: 8px 10px;
+          border: 1px solid #5a2a2a; background: #2a1d1f; border-radius: 8px;
+          font-size: 12px; color: #e8b0b0; }
+  #auth.on { display: block; }
+  #auth b { color: #ef5350; }
+  #auth p { margin: 4px 0 0; }
+  #auth a { color: #7fb0ff; }
   .row { display: flex; justify-content: space-between; margin: 6px 0; color: #9aa0a6; }
   .row b { color: #e8e6e3; font-weight: 600; }
   button { width: 100%; margin-top: 10px; padding: 8px; border: 0; border-radius: 8px;
@@ -37,9 +44,15 @@
     <span class="trow"><span>Аналитика покупок X5</span><span class="ver" id="ver"></span></span>
     <span class="stores">Пятёрочка · Перекрёсток</span>
   </h1>
+  <div id="auth">
+    <b>Нет входа в X5 Клуб</b>
+    <p id="authMsg">Сессия x5club.ru отсутствует или протухла — расширение не может читать чеки.</p>
+    <p><a href="https://x5club.ru" target="_blank">Открыть x5club.ru</a> → войти в аккаунт →
+       вернуться сюда → «Обновить».</p>
+  </div>
   <div class="row"><span>Чеков</span><b id="count">—</b></div>
   <div class="row"><span>Синхронизация</span><b id="last">—</b></div>
-  <div class="row"><span>Статус</span><b id="status">готово</b></div>
+  <div class="row"><span>Статус</span><b id="status">…</b></div>
   <div id="bar"><i></i></div>
   <div id="hint"></div>
   <button id="sync">Обновить</button>
@@ -48,8 +61,8 @@
     <button id="opts" class="ghost">Настройки</button>
   </div>
   <div id="status2">
-    Нет данных или ошибка доступа? <a href="https://x5club.ru" target="_blank">Войдите на x5club.ru</a>
-    в этом браузере, затем нажмите «Обновить».
+    Не получается связаться с X5? <a href="https://x5club.ru" target="_blank">Убедитесь, что x5club.ru
+    открыт в этом браузере</a>, затем нажмите «Обновить».
   </div>
   <script type="module" src="popup.js"></script>
 </body>

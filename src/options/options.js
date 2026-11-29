@@ -18,31 +18,14 @@ $("months").addEventListener("change", () => {
   out.textContent = `глубина истории сохранена: ${n} мес. — используется и в попапе, и в автообновлении`;
 });
 
-$("check").addEventListener("click", async () => {
-  out.classList.remove("err");
-  out.textContent = "проверяю…";
-  const r = await chrome.runtime.sendMessage({ type: "check" });
-  out.textContent = r.ok ? r.text : r.error;
-  if (!r.ok) out.classList.add("err");
-});
-
-$("sync").addEventListener("click", async () => {
-  out.classList.remove("err");
-  const months = Math.max(1, Math.min(60, Number($("months").value) || 12));
-  out.textContent = `синхронизация за ${months} мес.…`;
-  const r = await chrome.runtime.sendMessage({ type: "sync", months });
-  if (r.ok) {
-    const s = r.res;
-    out.textContent = s.partial
-      ? `частично: новых ${s.new}, всего в базе ${s.total}; ${s.error || "ошибка"}`
-      : `готово: новых ${s.new}, обновлено ${s.upd}, всего в базе ${s.total}; ` +
-        `период ${s.from}..${s.to}`;
-    if (s.partial) out.classList.add("err");
-  } else { out.textContent = r.error; out.classList.add("err"); }
-});
-
 $("wipe").addEventListener("click", async () => {
   if (!confirm("Удалить все локально сохранённые чеки?")) return;
   await wipe();
+  // сбрасываем и статус входа: после стирания попап честно скажет
+  // «нет данных — нажмите Обновить», а не будет показывать старый баннер
+  await chrome.storage.local.set({
+    authState: "unknown", authError: null,
+    lastSyncError: null, lastSyncResult: null, syncProgress: null,
+  });
   out.textContent = "локальные данные стёрты";
 });

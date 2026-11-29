@@ -4,7 +4,7 @@ import { getMeta, countAll } from "./logic/store.js";
 
 const ALARM = "x5-daily-sync";
 
-// глубина истории: её хранит страница «Параметры» (chrome.storage.local.months).
+// глубина истории: её хранит страница «Настройки» (chrome.storage.local.months).
 // Одно значение используют popup, автообновление и «Синхронизировать сейчас» без явного months.
 async function getMonths() {
   try {
@@ -30,10 +30,21 @@ function openDashboard() {
   chrome.tabs.create({ url: chrome.runtime.getURL("src/dashboard/dashboard.html") });
 }
 
+// Статус входа — единое место истины для попапа: "ok" | "fail" | "unknown".
+// Пишем его только по событиям, которые о нём реально говорят:
+// auth-ошибка → "fail", синк без auth-ошибок → "ok"; сетевые сбои статус не меняют.
+async function setAuthState(state, error = null) {
+  try {
+    await chrome.storage.local.set({ authState: state, authError: error });
+  } catch { /* воркер умирает — статус успеет записаться в следующий раз */ }
+}
+
 async function runSync(reason, { openDashboard = false } = {}) {
-  // прогресс по месяцам — в storage, popup рисует полосу
+  // прогресс по месяцам — в storage, popup рисует полосу; «at» — отметка времени,
+  // чтобы попап мог игнорировать протухший прогресс убитого воркера
   const months = await getMonths();
-  const onProgress = (p) => chrome.storage.local.set({ syncProgress: p });
+  const onProgress = (p) =>
+    chrome.storage.local.set({ syncProgress: { ...p, at: Date.now() } }).catch(() => {});
   try {
     const res = await sync({ months, log: () => {}, onProgress });
     await chrome.storage.local.set({
@@ -42,15 +53,20 @@ async function runSync(reason, { openDashboard = false } = {}) {
       lastSyncResult: res,
       syncProgress: null,
     });
+    // sync() не бросает auth-ошибки (месяцы собирают их в partial), поэтому
+    // смотрим на res.authError — он не null, только если X5 отказывал в доступе
+    await setAuthState(res.authError ? "fail" : "ok", res.authError);
     console.log(`[${reason}] синк ok: +${res.new} новых, всего ${res.total}`);
     if (openDashboard) openDashboard();
   } catch (e) {
-    const msg = e instanceof X5AuthError
+    const authFail = e instanceof X5AuthError;
+    const msg = authFail
       ? "нет доступа к X5: откройте x5club.ru и войдите в аккаунт"
       : String(e && e.message || e);
     await chrome.storage.local.set({
       lastSyncError: msg, lastSyncErrorAt: new Date().toISOString(), syncProgress: null,
     });
+    if (authFail) await setAuthState("fail", msg);
     console.error(`[${reason}] синк упал: ${msg}`);
     notifyError(msg);
   }
@@ -59,13 +75,15 @@ async function runSync(reason, { openDashboard = false } = {}) {
 // ручной синк для popup: частичный провал не бросается, а возвращается
 // с флагом partial (что-то уже загружено — пользователь должен это видеть)
 async function syncSafe({ months, openDashboard = false }) {
-  const onProgress = (p) => chrome.storage.local.set({ syncProgress: p }).catch(() => {});
+  const onProgress = (p) =>
+    chrome.storage.local.set({ syncProgress: { ...p, at: Date.now() } }).catch(() => {});
   try {
     const res = await sync({ months, log: () => {}, onProgress });
     await chrome.storage.local.set({
       lastSyncError: null, lastSyncOk: new Date().toISOString(),
       lastSyncResult: res, syncProgress: null,
     });
+    await setAuthState(res.authError ? "fail" : "ok", res.authError);
     if (openDashboard) openDashboard();
     return res;
   } catch (e) {
@@ -78,6 +96,7 @@ async function syncSafe({ months, openDashboard = false }) {
       lastSyncError: error, lastSyncErrorAt: new Date().toISOString(),
       lastSyncResult: res, syncProgress: null,
     });
+    if (e instanceof X5AuthError) await setAuthState("fail", error);
     return res;
   }
 }
@@ -95,7 +114,18 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   (async () => {
     try {
-      if (msg.type === "check") return sendResponse({ ok: true, text: await check() });
+      if (msg.type === "check") {
+        // живая проверка доступа: заодно она и есть источник правды о входе
+        try {
+          const text = await check();
+          await setAuthState("ok", null);
+          return sendResponse({ ok: true, text });
+        } catch (e) {
+          if (e instanceof X5AuthError)
+            await setAuthState("fail", String(e && e.message || e));
+          return sendResponse({ ok: false, error: String(e && e.message || e) });
+        }
+      }
       if (msg.type === "sync") {
         // ручной запуск: прогресс и авто-открытие дашборда при успехе.
         // Частичный провал (упали не все месяцы) не бросается — возвращается
@@ -105,11 +135,14 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         return sendResponse({ ok: true, res });
       }
       if (msg.type === "meta") {
+        const st = await chrome.storage.local.get(["lastSyncError", "authState", "authError"]);
         return sendResponse({
           ok: true,
           lastSync: await getMeta("lastSync"),
           lastResult: await getMeta("lastSyncResult"),
-          error: (await chrome.storage.local.get("lastSyncError")).lastSyncError,
+          error: st.lastSyncError,
+          authState: st.authState || "unknown",   // статус входа для баннера попапа
+          authError: st.authError || null,
           count: await countAll(), // счётчик чеков без выгрузки всей базы
         });
       }

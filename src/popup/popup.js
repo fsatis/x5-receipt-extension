@@ -11,35 +11,54 @@ function setStatus(text, isErr = false) {
   $("status").classList.toggle("err", isErr);
 }
 
+function setAuth(state, error) {
+  // баннер «нет входа» — главное честное место про авторизацию в попапе.
+  // «unknown» баннер не показывает: пусть статус скажет «нет данных — нажмите Обновить»
+  const on = state === "fail";
+  $("auth").classList.toggle("on", on);
+  if (on && error) $("authMsg").textContent = error;
+}
+
 function markHint(show) {
-  // подсказка про вход на x5club.ru показывается, только когда есть ошибка,
-  // частичный провал или база пуста — в спокойном состоянии она только шумит
+  // подсказка под кнопками — только для не-auth ошибок и «ещё не синкнулись»:
+  // отсутствие входа показывает баннер сверху, а проверенная пустая история
+  // (синк был, чеков 0, ошибок нет) подсказки не заслуживает
   document.body.classList.toggle("show-hint", !!show);
 }
 
 function showProgress(p) {
-  // p: {done, total, month} | null
+  // p: {done, total, month, at} | null; «at» — защита от протухания:
+  // воркер могли убить посреди синка, и бар «1 из 13» больше не значит «идёт синк»
   const bar = $("bar"), fill = bar.querySelector("i");
   if (!p) { bar.style.display = "none"; $("hint").textContent = ""; return; }
   bar.style.display = "block";
   fill.style.width = `${Math.round((p.done / Math.max(1, p.total)) * 100)}%`;
-  $("hint").textContent = `месяц ${p.month}: ${p.done} из ${p.total} · после обновления дашборд откроется в новой вкладке`;
+  $("hint").textContent = `месяц ${p.month}: ${p.done} из ${p.total}`;
+}
+
+function stale(p) {
+  // прогресс старше 10 минут — синк уже не идёт (MV3 убил воркер)
+  return !!p && typeof p.at === "number" && Date.now() - p.at > 10 * 60 * 1000;
 }
 
 async function refresh() {
   try {
     const meta = await chrome.runtime.sendMessage({ type: "meta" });
     $("last").textContent = fmt(meta.lastSync);
-    const err = meta.error;
+    setAuth(meta.authState, meta.authError);
+    const err = meta.error;                                    // упавший целиком синк
     const partial = !!(meta.lastResult && meta.lastResult.partial);
-    if (partial && err && meta.lastResult.total > 0)
-      setStatus(`частично: всего ${meta.lastResult.total}; ${err}`, true);
+    // частичный провал: sync() не бросает, ошибка живёт в lastResult.error,
+    // а lastSyncError при этом сбрасывается в null — раньше текст терялся,
+    // и попап показывал «готово»
+    const resErr = partial ? (meta.lastResult && meta.lastResult.error) : null;
+    if (meta.authState === "fail") setStatus("нет входа в X5 Клуб", true);
     else if (err) setStatus(err, true);
+    else if (partial) setStatus(`частично: всего ${meta.lastResult.total}; ${resErr || "часть месяцев не загрузилась"}`, true);
+    else if (!meta.count && !meta.lastSync) setStatus("нет данных — нажмите «Обновить»");
     else setStatus("готово");
-    // счётчик приходит из meta (count() по базе) — раньше ради одной цифры
-    // грузились все чеки со всеми позициями
     $("count").textContent = String(meta.count ?? "—");
-    markHint(!!err || partial || !meta.count);
+    markHint((!!err && meta.authState !== "fail") || (!meta.count && !meta.lastSync && !err));
   } catch (e) {
     setStatus(`фон недоступен: ${String(e && e.message || e)}`, true);
     $("count").textContent = "—";
@@ -74,7 +93,14 @@ $("opts").addEventListener("click", () => chrome.runtime.openOptionsPage());
 // прогресс пишет service worker во время синка
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local" || !changes.syncProgress) return;
-  showProgress(changes.syncProgress.newValue);
+  const p = changes.syncProgress.newValue;
+  showProgress(stale(p) ? null : p);
+});
+
+// на открытии попапа — показать прогресс, если фоновый синк идёт прямо сейчас
+// (раньше бар появлялся только по событию, а протухший висел вечно)
+chrome.storage.local.get("syncProgress").then(({ syncProgress: p }) => {
+  if (!stale(p)) showProgress(p);
 });
 
 // версия берётся из manifest.json, чтобы бейдж в попапе всегда совпадал с реальной

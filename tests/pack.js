@@ -33,12 +33,17 @@ for (const rel of walk(root)) {
   mkdirSync(dirname(dst), { recursive: true });
   copyFileSync(join(root, rel), dst);
 }
-// zip через PowerShell Compress-Archive: внешнего zip.exe на Windows может не быть
-const psStaging = staging.replace(/'/g, "''");
-const psOut = out.replace(/'/g, "''");
-execSync(
-  `powershell -NoProfile -Command "Compress-Archive -Path '${psStaging}\\*' -DestinationPath '${psOut}' -Force"`,
-  { stdio: "inherit" },
-);
+// zip: на Windows — PowerShell Compress-Archive (внешнего zip.exe может не быть),
+// на Linux/macOS (например, в CI) — утилита zip
+if (process.platform === "win32") {
+  const psStaging = staging.replace(/'/g, "''");
+  const psOut = out.replace(/'/g, "''");
+  execSync(
+    `powershell -NoProfile -Command "Compress-Archive -Path '${psStaging}\\*' -DestinationPath '${psOut}' -Force"`,
+    { stdio: "inherit" },
+  );
+} else {
+  execSync(`cd "${staging}" && zip -r -q "${out}" .`, { stdio: "inherit" });
+}
 execSync(`rm -rf "${staging}"`);
 console.log("релиз:", out);
