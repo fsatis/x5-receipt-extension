@@ -6,6 +6,15 @@ function fmt(iso) {
   return d.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
+function fmtPeriod(fromIso, toIso) {
+  // «29.11.2025 – 29.11.2026» короче месяца словами: юзер сразу видит охват базы
+  const ru = (iso) => {
+    const [y, m, d] = (iso || "").split("-");
+    return d && m && y ? `${d}.${m}.${y}` : iso;
+  };
+  return `${ru(fromIso)} – ${ru(toIso)}`;
+}
+
 function setStatus(text, isErr = false) {
   $("status").textContent = text;
   $("status").classList.toggle("err", isErr);
@@ -54,7 +63,12 @@ function showProgress(p) {
   if (!p) { bar.style.display = "none"; $("hint").textContent = ""; return; }
   bar.style.display = "block";
   fill.style.width = `${Math.round((p.done / Math.max(1, p.total)) * 100)}%`;
-  $("hint").textContent = `месяц ${p.month}: ${p.done} из ${p.total}`;
+  // «месяц 2025-12» — машиноформат; юзеру понятнее «декабрь 2025» + номер шага
+  const [yy, mm] = (p.month || "").split("-");
+  const mName = { "01": "январь", "02": "февраль", "03": "март", "04": "апрель",
+    "05": "май", "06": "июнь", "07": "июль", "08": "август", "09": "сентябрь",
+    "10": "октябрь", "11": "ноябрь", "12": "декабрь" }[mm] || p.month;
+  $("hint").textContent = `месяц ${p.done} из ${p.total} · ${mName} ${yy || ""}`.trim();
 }
 
 function stale(p) {
@@ -62,7 +76,7 @@ function stale(p) {
   return !!p && typeof p.at === "number" && Date.now() - p.at > 10 * 60 * 1000;
 }
 
-async function refresh() {
+async function refresh(skipStatus = false) {
   try {
     const meta = await chrome.runtime.sendMessage({ type: "meta" });
     $("last").textContent = fmt(meta.lastSync);
@@ -70,10 +84,25 @@ async function refresh() {
     // бар и статус — одна истина: если синк уже завершён (lastSyncOk свежее прогресса
     // или прогресса нет), бар обязан быть скрыт, даже если onChanged его ещё рисовал
     chrome.storage.local.get("syncProgress").then(({ syncProgress: p }) => {
-      showProgress(stale(p) ? null : p);
+      const active = !!p && !stale(p); // null = синка нет: активным он быть не может
+      showProgress(active ? p : null);
+      // активный синк — главная правда экрана: статус «обновляю…», кнопка неактивна.
+      // Раньше при открытии попапа посреди install-синка статус врал «готово»
+      $("sync").disabled = active;
+      if (active) {
+        setStatus("обновляю…");
+        markHint(false);
+      }
     });
     const err = meta.error;                                    // упавший целиком синк
     const partial = !!(meta.lastResult && meta.lastResult.partial);
+    $("count").textContent = String(meta.count ?? "—");
+    if (skipStatus) {
+      // сразу после действия: статус уже показывает его результат, не затираем.
+      // Подсказку всё же корректируем: после успешного действия она не нужна
+      if (!err && !partial) markHint(false);
+      return;
+    }
     // частичный провал: sync() не бросает, ошибка живёт в lastResult.error,
     // а lastSyncError при этом сбрасывается в null — раньше текст терялся,
     // и попап показывал «готово»
@@ -82,9 +111,15 @@ async function refresh() {
     else if (err) setStatus(err, true);
     else if (partial) setStatus(`частично: всего ${meta.lastResult.total}; ${resErr || "часть месяцев не загрузилась"}`, true);
     else if (!meta.count && !meta.lastSync) setStatus("нет данных — нажмите «Обновить»");
+    else if (meta.lastResult && meta.lastResult.from) {
+      // спокойное состояние для авторизованного: «готово» без контекста малоинформативно,
+      // период загрузки отвечает на «какие данные у меня в базе»
+      setStatus(`готово · данные за ${fmtPeriod(meta.lastResult.from, meta.lastResult.to)}`);
+    }
     else setStatus("готово");
-    $("count").textContent = String(meta.count ?? "—");
     markHint((!!err && meta.authState !== "fail") || (!meta.count && !meta.lastSync && !err));
+    // skipStatus: статус оставлен результатом действия, но если синк-прогресс активен,
+    // его правда важнее (установлен выше в .then, который выполняется позже)
   } catch (e) {
     setStatus(`фон недоступен: ${String(e && e.message || e)}`, true);
     $("count").textContent = "—";
@@ -112,12 +147,14 @@ $("sync").addEventListener("click", async () => {
   showProgress(null);
   $("sync").disabled = false;
   if (r.ok && !r.res.partial)
-    setStatus(`+${r.res.new} новых, всего ${r.res.total} — дашборд открыт в новой вкладке`);
+    // результат действия — не «готово»: юзер должен видеть, ЧТО произошло.
+    // «готово» перепишет refresh(), но только при следующем открытии попапа
+    setStatus(`данные обновлены: всего ${r.res.total} — дашборд открыт в новой вкладке`);
   else if (r.ok && r.res.total > 0) // частичный успех: что-то загрузили, но часть месяцев упала
     setStatus(`частично: +${r.res.new} новых, всего ${r.res.total}. ${r.res.error}`, true);
   else // полный провал: ничего не загрузилось — показываем ошибку как есть
     setStatus(r.ok ? r.res.error : r.error, true);
-  await refresh();
+  await refresh(true); // счётчик и время обновить, статус-результат действия не трогать
 });
 
 $("dash").addEventListener("click", () =>
@@ -131,6 +168,9 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (changes.syncProgress) {
     const p = changes.syncProgress.newValue;
     showProgress(stale(p) ? null : p);
+    // синк завершился (прогресс вычищен) — перерисовать всё: статус «готово · данные за…»,
+    // счётчик, активность кнопки. Без этого «обновляю…» залипало до закрытия попапа
+    if (p === null || stale(p)) refresh();
   }
   if (changes.authState) {
     // баннер «нет входа» появляется мгновенно, как только sync() упрётся в мёртвую сессию

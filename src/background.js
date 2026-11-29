@@ -152,11 +152,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         return sendResponse({ ok: true, res });
       }
       if (msg.type === "meta") {
-        const st = await chrome.storage.local.get(["lastSyncError", "authState", "authError"]);
+        const st = await chrome.storage.local.get(["lastSyncError", "authState", "authError", "lastSyncResult"]);
         return sendResponse({
           ok: true,
           lastSync: await getMeta("lastSync"),
-          lastResult: await getMeta("lastSyncResult"),
+          // lastSyncResult живёт в chrome.storage.local (пишут runSync/syncSafe),
+          // а не в IndexedDB-meta — раньше meta.lastResult всегда был undefined
+          lastResult: st.lastSyncResult || null,
           error: st.lastSyncError,
           authState: st.authState || "unknown",   // статус входа для баннера попапа
           authError: st.authError || null,
