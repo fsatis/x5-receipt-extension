@@ -46,7 +46,12 @@ async function runSync(reason, { openDashboard = false } = {}) {
   const onProgress = (p) =>
     chrome.storage.local.set({ syncProgress: { ...p, at: Date.now() } }).catch(() => {});
   try {
-    const res = await sync({ months, log: () => {}, onProgress });
+    const res = await sync({
+      months, log: () => {}, onProgress,
+      // мгновенный фидбек о мёртвой сессии: sync() сообщает о первой auth-ошибке
+      // сразу, не дожидаясь конца прогона — баннер в попапе появляется сразу
+      onAuthError: (msg) => setAuthState("fail", msg).catch(() => {}),
+    });
     await chrome.storage.local.set({
       lastSyncError: null,
       lastSyncOk: new Date().toISOString(),
@@ -78,7 +83,11 @@ async function syncSafe({ months, openDashboard = false }) {
   const onProgress = (p) =>
     chrome.storage.local.set({ syncProgress: { ...p, at: Date.now() } }).catch(() => {});
   try {
-    const res = await sync({ months, log: () => {}, onProgress });
+    const res = await sync({
+      months, log: () => {}, onProgress,
+      // как в runSync: статус входа пишется мгновенно по первой auth-ошибке
+      onAuthError: (msg) => setAuthState("fail", msg).catch(() => {}),
+    });
     await chrome.storage.local.set({
       lastSyncError: null, lastSyncOk: new Date().toISOString(),
       lastSyncResult: res, syncProgress: null,

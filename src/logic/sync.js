@@ -112,10 +112,12 @@ export async function check() {
 }
 
 // ---------- sync ----------
-// Важно: sync() НЕ бросает auth-ошибки — она собирает их по месяцам в monthErrors
-// и возвращает текст первой auth-ошибки в authError. Статус входа из результата
-// пишет service worker (chrome.storage); сам sync остаётся чистым и тестируемым в Node.
-export async function sync({ months = 12, from, to, networks = DEFAULT_NETWORKS, maxPages = 200, delayMs = 600, log = console.log, onProgress = null } = {}) {
+// Важно: sync() НЕ бросает auth-ошибки — при первой же X5AuthError останавливает весь
+// прогон (дальнейшие месяцы бессмысленны), складывает текст в authError результата и
+// сразу сообщает наружу через onAuthError (service worker пишет статус входа в
+// chrome.storage не дожидаясь конца прогона — баннер в попапе появляется мгновенно).
+// Сам sync остаётся чистым и тестируемым в Node.
+export async function sync({ months = 12, from, to, networks = DEFAULT_NETWORKS, maxPages = 200, delayMs = 600, log = console.log, onProgress = null, onAuthError = null } = {}) {
   const today = new Date().toISOString().slice(0, 10);
   const toD = to || today;
   const fromD = from || new Date(Date.now() - Math.round(30.44 * months) * 86400000).toISOString().slice(0, 10);
@@ -133,20 +135,32 @@ export async function sync({ months = 12, from, to, networks = DEFAULT_NETWORKS,
 
     // месяц: одна повторная попытка (разовые отказы X5/сети — норма), иначе падаем
     let got = 0;
-    for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      got = await syncMonth(db, mFrom, mTo, { networks, maxPages, delayMs, stats, log });
+    } catch (e) {
+      const msg = String(e && e.message || e);
+      monthErrors.push(`${mFrom.slice(0, 7)}: ${msg}`);
+      if (e instanceof X5AuthError) {
+        // доступ не восстановится за 60 с: долбить оставшиеся месяцы бессмысленно —
+        // останавливаем весь прогон сразу и сообщаем наружу мгновенно (баннер в попапе)
+        authError = authError || msg;
+        if (onAuthError) { try { onAuthError(msg); } catch { /* ignore */ } }
+        break;
+      }
+      // не-auth: одна повторная попытка того же месяца, иначе записали и идём дальше
+      log(`месяц ${mFrom}: попытка 1 упала (${msg}), повтор через 60 с`);
+      await sleep(60000); // пауза с keepalive: не даём MV3 убить воркер
       try {
         got = await syncMonth(db, mFrom, mTo, { networks, maxPages, delayMs, stats, log });
-        break;
-      } catch (e) {
-        if (attempt === 2) {
-          const msg = String(e && e.message || e);
-          monthErrors.push(`${mFrom.slice(0, 7)}: ${msg}`);
-          if (!authError && e instanceof X5AuthError) authError = msg;
-          log(`месяц ${mFrom}..${mTo} не загрузился: ${msg}`);
-        } else {
-          log(`месяц ${mFrom}: попытка ${attempt} упала (${e && e.message || e}), повтор через 60 с`);
-          await sleep(60000); // пауза с keepalive: не даём MV3 убить воркер
+      } catch (e2) {
+        const msg2 = String(e2 && e2.message || e2);
+        monthErrors.push(`${mFrom.slice(0, 7)}: ${msg2}`);
+        if (e2 instanceof X5AuthError) {
+          authError = authError || msg2;
+          if (onAuthError) { try { onAuthError(msg2); } catch { /* ignore */ } }
+          break;
         }
+        log(`месяц ${mFrom}..${mTo} не загрузился: ${msg2}`);
       }
     }
     void got;

@@ -69,6 +69,7 @@ async function refresh() {
 $("sync").addEventListener("click", async () => {
   $("sync").disabled = true;
   setStatus("обновляю…");
+  markHint(false); // на время прогона серая подсказка не нужна — есть статус и прогресс
   // глубина истории — общая с настройками (и с автообновлением)
   const months = Math.max(1, Math.min(60,
     Number((await chrome.storage.local.get("months")).months) || 12));
@@ -90,11 +91,18 @@ $("dash").addEventListener("click", () =>
 
 $("opts").addEventListener("click", () => chrome.runtime.openOptionsPage());
 
-// прогресс пишет service worker во время синка
+// прогресс и статус входа пишет service worker во время синка
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== "local" || !changes.syncProgress) return;
-  const p = changes.syncProgress.newValue;
-  showProgress(stale(p) ? null : p);
+  if (area !== "local") return;
+  if (changes.syncProgress) {
+    const p = changes.syncProgress.newValue;
+    showProgress(stale(p) ? null : p);
+  }
+  if (changes.authState) {
+    // баннер «нет входа» появляется мгновенно, как только sync() упрётся в мёртвую сессию
+    setAuth(changes.authState.newValue, changes.authError?.newValue ?? null);
+    if (changes.authState.newValue === "fail") setStatus("нет входа в X5 Клуб", true);
+  }
 });
 
 // на открытии попапа — показать прогресс, если фоновый синк идёт прямо сейчас
