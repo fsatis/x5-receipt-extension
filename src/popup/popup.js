@@ -9,6 +9,8 @@ function fmt(iso) {
 function setStatus(text, isErr = false) {
   $("status").textContent = text;
   $("status").classList.toggle("err", isErr);
+  // зелёный «готово» — позитивный сигнал; остальное нейтральное/красное
+  $("status").classList.toggle("ok", !isErr && text === "готово");
 }
 
 function setAuth(state, error) {
@@ -65,6 +67,11 @@ async function refresh() {
     const meta = await chrome.runtime.sendMessage({ type: "meta" });
     $("last").textContent = fmt(meta.lastSync);
     setAuth(meta.authState, meta.authError);
+    // бар и статус — одна истина: если синк уже завершён (lastSyncOk свежее прогресса
+    // или прогресса нет), бар обязан быть скрыт, даже если onChanged его ещё рисовал
+    chrome.storage.local.get("syncProgress").then(({ syncProgress: p }) => {
+      showProgress(stale(p) ? null : p);
+    });
     const err = meta.error;                                    // упавший целиком синк
     const partial = !!(meta.lastResult && meta.lastResult.partial);
     // частичный провал: sync() не бросает, ошибка живёт в lastResult.error,
