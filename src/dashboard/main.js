@@ -229,7 +229,6 @@ function placeChart(rs){
   const agg={}; rs.forEach(r=>{const k=(r.brand? r.brand.replace(/^Покупка (в|на)\s+/,'')+' | '+(r.place||''):r.place||r.brand); agg[k]=(agg[k]||0)+r.total;});
   const rows=Object.entries(agg).sort((a,b)=>b[1]-a[1]).slice(0,6);
   const max=Math.max(...rows.map(r=>r[1]),1);
-  // индекс и «Ленинградская обл» не нужны на экране: бренд + город/улица, полный адрес в title
   const short = (s) => {
     const parts = (s||'').split(',').map(x=>x.trim()).filter(Boolean);
     return parts.filter(x=>!/\d{6}/.test(x) && !/(обл\.?|край|респ\.?|р-н|округ)/i.test(x)).join(', ');
