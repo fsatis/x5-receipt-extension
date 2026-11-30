@@ -23,7 +23,7 @@ const el = (t, a={}) => { const n = document.createElementNS(NS, t); for (const 
 // экранирование строк из чеков: названия товаров/адреса приходят из ответа X5
 // и не должны попадать в innerHTML сырыми (OWASP: инъекция в DOM расширения)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const state = {q:'', month:'all', cat:'all', open:new Set(), item:null, sort:{key:'d', dir:1}, infDir:1};
+const state = {q:'', month:'all', cat:'all', open:new Set(), item:null, sort:{key:'d', dir:-1}, infDir:1};
 
 /* ---------- тема ---------- */
 function applyTheme(t){
@@ -168,7 +168,7 @@ function catChart(rs, receiptTotal){
   let off=0;
   rows.forEach(([k,v],i)=>{
     const frac=v/total;
-    const c = el('circle',{cx,cy,r,fill:'none',stroke:C.pal[i%C.pal.length],'stroke-width':26,
+    const c = el('circle',{cx,cy,r,fill:'none',stroke:C.pal[(i*3+1)%C.pal.length],'stroke-width':26,
       'stroke-dasharray':`${Math.max(frac*C2-1.5,0.4)} ${C2}`,'stroke-dashoffset':-off,transform:`rotate(-90 ${cx} ${cy})`});
     const tt=el('title'); tt.textContent=`${k}: ${money0(v)} (${(frac*100).toFixed(1)}%)`; c.appendChild(tt);
     svg.appendChild(c); off+=frac*C2;
@@ -182,7 +182,7 @@ function catChart(rs, receiptTotal){
   host.appendChild(svg);
   const lg=document.createElement('div'); lg.className='lg'; lg.style.flex='1'; lg.style.minWidth='180px';
   lg.innerHTML = rows.map(([k,v],i)=>`<div class="lgrow ${state.cat===k?'on':''}" data-cat="${esc(k)}">
-     <span class="sw" style="background:${C.pal[i%C.pal.length]}"></span>
+     <span class="sw" style="background:${C.pal[(i*3+1)%C.pal.length]}"></span>
      <span class="lgname">${esc(k)}</span>
      <span class="lgval">${num(v/total*100,1)}% · ${Math.round(v)} ₽</span></div>`).join('');
   lg.querySelectorAll('.lgrow').forEach(e=>e.onclick=()=>{
@@ -259,6 +259,11 @@ function hoursChart(rs){
     const tt=el('title'); tt.textContent=`${String(i).padStart(2,'0')}:00 — ${v} ${plural(v,['чек','чека','чеков'])}`; r.appendChild(tt); svg.appendChild(r);
     if(i%6===0){const t=el('text',{x:P.l+iw*i/24+iw/48,y:H-6,class:'tick','text-anchor':'middle'}); t.textContent=i+':00'; svg.appendChild(t);}
   });
+  const pmi=c.indexOf(Math.max(...c));
+  const px=P.l+iw*pmi/24+iw/48, py=P.t+ih-ih*(Math.max(...c)/max)-7;
+  const pl=el('text',{x:px,y:Math.max(py,14),class:'tick','text-anchor':'middle','font-weight':'bold'}); pl.textContent=`${String(pmi).padStart(2,'0')}:00 — ${Math.max(...c)}`;
+  svg.appendChild(el('line',{x1:px,x2:px,y1:P.t+ih-ih*(Math.max(...c)/max),y2:P.t+ih,class:'axis','stroke-dasharray':'1 3'}));
+  svg.appendChild(pl);
   host.appendChild(svg);
 }
 
