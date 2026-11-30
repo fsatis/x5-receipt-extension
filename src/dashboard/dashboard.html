@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Чеки и траты — дашборд</title>
-  :root{
+  <style>
+:root{
     --bg:#0d1014; --bg2:#131820; --card:#161c26; --line:#24303f; --line2:#1b2431;
     --fg:#e8edf5; --mut:#8b99ad; --dim:#5d6b7d; --zb:rgba(255,255,255,.035);
     --acc:#5eead4; --acc2:#60a5fa; --warn:#fbbf24; --bad:#f87171; --ok:#34d399; --vio:#a78bfa;
@@ -111,7 +112,6 @@
   .pgbtn:disabled{opacity:.4;cursor:default}
   .pgnum{font-size:12px;color:var(--dim)}
   tr.toprow{cursor:pointer}tr.toprow:hover{background:var(--zb)}
-</style>
 </head>
 <body>
 <div class="wrap">
@@ -232,6 +232,7 @@
   <div class="foot" id="foot"></div>
 </div>
 
+</style>
 <script>
 const DATA = __DATA__;
 

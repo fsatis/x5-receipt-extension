@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "X5 Spend Analytics",
-  "version": "1.5.2",
+  "version": "1.5.4",
   "description": "Аналитика покупок X5 Клуб (Пятёрочка/Перекрёсток): чеки, категории, динамика цен, аномалии.",
   "minimum_chrome_version": "102",
   "permissions": [
@@ -31,5 +31,8 @@
     "48": "icons/48.png",
     "128": "icons/128.png"
   },
-  "options_page": "src/options/options.html"
+  "options_page": "src/options/options.html",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'"
+  }
 }
