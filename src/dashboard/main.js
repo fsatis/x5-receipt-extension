@@ -2,6 +2,7 @@
 const DATA = globalThis.__X5_DATA__;
 if (!DATA || !DATA.receipts) { const c = document.getElementById('cnt'); if (c) c.textContent = '— данные не переданы, обновите через popup'; }
 
+
 const C = {acc:'#5eead4', acc2:'#60a5fa', warn:'#fbbf24', bad:'#f87171', ok:'#34d399', vio:'#a78bfa',
            pal: ['#56b4e9','#e69f00','#009e73','#f0e442','#0072b2','#d55e00','#cc79a7','#2dd4bf','#a78bfa','#f87171','#fbbf24','#34d399','#60a5fa','#fb923c','#22d3ee','#e879f9','#94a3b8']};
 const money = v => (v>=1000 ? Math.round(v).toLocaleString('ru-RU') : v.toFixed(2).replace('.',',')) + ' ₽';
@@ -425,10 +426,34 @@ function paintSort(){
 }
 
 let pageKeep = false; // true только когда render вызван из пагинации
+function renderActiveFilters(){
+  const box=document.getElementById('afbox'), chips=document.getElementById('afchips');
+  const list=[];
+  if (state.q.trim()) list.push({k:'q', t:`поиск: «${state.q.trim()}»`});
+  if (state.month!=='all'){const [y,m]=state.month.split('-'); list.push({k:'month', t:`месяц: ${MON[+m-1]} ${y}`});}
+  if (state.cat!=='all') list.push({k:'cat', t:`категория: ${state.cat}`});
+  if (!list.length){box.style.display='none'; chips.innerHTML=''; return;}
+  box.style.display='flex';
+  chips.innerHTML = list.map(c=>`<span class="af">${esc(c.t)}<button data-k="${c.k}" title="убрать фильтр">×</button></span>`).join('');
+  chips.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    const k=b.dataset.k;
+    if (k==='q'){state.q=''; document.getElementById('q').value='';}
+    if (k==='month'){state.month='all'; document.getElementById('month').value='all';}
+    if (k==='cat'){state.cat='all'; document.getElementById('cat').value='all';}
+    state.page=1; render();
+  });
+}
 function render(){
+  renderActiveFilters();
   if (!pageKeep) state.page = 1; // смена фильтров/сортировки — на первую страницу
   pageKeep = false;
   const rs = filtered(), its = itemsOf(rs);
+  document.getElementById('emptybox').style.display = rs.length? 'none':'block';
+  document.getElementById('emptyreset').onclick = ()=>{
+    state.q='';state.month='all';state.cat='all';
+    document.getElementById('q').value=''; document.getElementById('month').value='all';
+    document.getElementById('cat').value='all'; state.page=1; render();
+  };
   kpis(rs, its);
   monthChart(rs); catChart(rs, rs.reduce((a,r)=>a+r.total,0)); avgChart(rs); placeChart(rs); hoursChart(rs);
   topItems(rs); receiptsTable(rs);
@@ -451,7 +476,11 @@ function boot(){
   cSel.innerHTML='<option value="all">Все категории</option>'+
     DATA.cats.map(c=>`<option value="${c}">${c}</option>`).join('');
   cSel.onchange=()=>{state.cat=cSel.value; render();};
-  document.getElementById('q').oninput=e=>{state.q=e.target.value; render();};
+  let qTimer=null;
+  document.getElementById('q').oninput=e=>{
+    clearTimeout(qTimer);
+    qTimer=setTimeout(()=>{state.q=e.target.value; state.page=1; render();},160);
+  };
   // пресеты периода: 30д / 90д / год / всё
   const chips=document.createElement('div');
   chips.className='chips'; chips.style.cssText='display:flex;gap:6px;margin:10px 0 0;flex-wrap:wrap';

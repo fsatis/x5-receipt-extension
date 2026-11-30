@@ -9,6 +9,23 @@ import { fileURLToPath } from "url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const tpl = readFileSync(join(root, "src/dashboard/template.html"), "utf8");
 
+// Режим --sync: main.js (главный, правится вручную) -> inline-скрипт template.html.
+if (process.argv.includes("--sync")) {
+  const main = readFileSync(join(root, "src/dashboard/main.js"), "utf8");
+  const guardM = "if (!DATA || !DATA.receipts) { const c = document.getElementById('cnt'); " +
+    "if (c) c.textContent = '— данные не переданы, обновите через popup'; }";
+  const src = main.replace(
+    "const DATA = globalThis.__X5_DATA__;\n" + guardM,
+    "const DATA = __DATA__;", 1);
+  if (src === main)
+    throw new Error("в main.js нет строки const DATA = globalThis.__X5_DATA__; — нечего синхронизировать");
+  const s = tpl.indexOf("<script>") + "<script>".length;
+  const e = tpl.indexOf("</script>", s);
+  writeFileSync(join(root, "src/dashboard/template.html"), tpl.slice(0, s) + src + tpl.slice(e));
+  console.log("template.html inline-скрипт синхронизирован из main.js");
+  process.exit(0);
+}
+
 const start = tpl.indexOf("<script>") + "<script>".length;
 const end = tpl.indexOf("</script>", start);
 const body = tpl.slice(start, end);
