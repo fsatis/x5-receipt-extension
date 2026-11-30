@@ -18,7 +18,8 @@
     --accent-dim:rgba(13,148,136,.12); --surface2:var(--bg2);
   }
   html[data-theme="light"] .card{box-shadow:0 2px 10px rgba(16,24,38,.06)}
-  *{box-sizing:border-box}
+  *{box-sizing:border-box
+  [data-theme="light"] .kpi{background:var(--card)}}
   body{margin:0;background:radial-gradient(1200px 700px at 15% -10%,var(--bg2) 0%,var(--bg) 55%) fixed;
        color:var(--fg);font:15px/1.5 -apple-system,"Segoe UI",Roboto,Inter,sans-serif;padding:28px 26px 60px}
   .wrap{max-width:1180px;margin:0 auto}
@@ -232,6 +233,7 @@
 
 <script>
 const DATA = __DATA__;
+DATA.spanDays = DATA.receipts.length ? (new Date(DATA.receipts[DATA.receipts.length-1]._1)-new Date(DATA.receipts[0]._1))/864e5 : 0;
 
 
 
@@ -563,7 +565,7 @@ function infl(rs){
     <div class="scroll" style="max-height:230px"><table><thead><tr>
       <th>Товар</th><th>Период</th><th class="num">Было</th><th class="num">Стало</th>
       <th class="num" id="inflSort" style="cursor:pointer" title="сортировать по изменению">Δ ${state.infDir===1?'▲':'▼'}</th></tr></thead><tbody>
-      ${diffs.slice(0,14).map(d=>`<tr title="сравнение первой и последней покупки · покупок: ${d.q}"><td style="font-size:12px">${esc(d.name)}<span class="cat-tag">${d.q}×</span></td>
+      ${diffs.slice(0,14).map(d=>`<tr title="сравнение первой и последней покупки · покупок: ${d.q}"><td style="font-size:12px">${esc(d.sea?(d.name+" · сезонный"):d.name)}<span class="cat-tag">${d.q}×</span></td>
         <td style="font-size:11px;color:var(--mut);white-space:nowrap">${ruDate(d.from)} → ${ruDate(d.to)}</td>
         <td class="num" style="color:var(--mut)">${num(d.pa,2)}</td>
         <td class="num">${num(d.pb,2)}</td>

@@ -23,7 +23,7 @@ const el = (t, a={}) => { const n = document.createElementNS(NS, t); for (const 
 // экранирование строк из чеков: названия товаров/адреса приходят из ответа X5
 // и не должны попадать в innerHTML сырыми (OWASP: инъекция в DOM расширения)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const state = {q:'', month:'all', cat:'all', open:new Set(), item:null, sort:{key:'d', dir:1}, infDir:-1};
+const state = {q:'', month:'all', cat:'all', open:new Set(), item:null, sort:{key:'d', dir:1}, infDir:1};
 
 /* ---------- тема ---------- */
 function applyTheme(t){
@@ -116,10 +116,10 @@ function monthChart(rs){
   const max = Math.max(...keys.map(k=>agg[k].sum),1)*1.12;
   const svg = el('svg',{viewBox:`0 0 ${W} ${H}`});
   const iw = W-P.l-P.r, ih = H-P.t-P.b;
-  [0,.25,.5,.75,1].forEach(f=>{
+  const nt = niceNum(max, true); [0,.25,.5,.75,1].forEach(f=>{
     const y = P.t+ih-ih*f;
     svg.appendChild(el('line',{x1:P.l,x2:W-P.r,y1:y,y2:y,class:'axis','stroke-dasharray':f? '2 4':'0'}));
-    const t=el('text',{x:P.l-7,y:y+3.5,class:'tick','text-anchor':'end'}); t.textContent=num(max*f); svg.appendChild(t);
+    const t=el('text',{x:P.l-7,y:y+3.5,class:'tick','text-anchor':'end'}); t.textContent=num(nt*f); svg.appendChild(t);
   });
   const bw = Math.min(iw/keys.length*0.66, 46), gap = iw/keys.length;
   keys.forEach((k,i)=>{
@@ -160,7 +160,7 @@ function catChart(rs, receiptTotal){
   let rows = Object.entries(agg).sort((a,b)=>b[1]-a[1]);
   if (rows.length > 8){
     const rest = rows.slice(8).reduce((s,[,v])=>s+v,0);
-    rows = rows.slice(0,8).concat([['Прочее', rest]]);
+    rows = rows.slice(0,8).concat([['Другие · ' + (rows.length-8) + ' кат.', rest]]);
   }
   const total = rows.reduce((s,[,v])=>s+v,0) || 1;
   const size=168, r=62, cx=size/2, cy=size/2, C2=2*Math.PI*r;
@@ -202,9 +202,9 @@ function avgChart(rs){
   const W=320,H=170,P={l:34,r:10,t:12,b:22};
   const max=Math.max(...vals,1)*1.15, iw=W-P.l-P.r, ih=H-P.t-P.b;
   const svg=el('svg',{viewBox:`0 0 ${W} ${H}`});
-  [0,.5,1].forEach(f=>{const y=P.t+ih-ih*f;
+  const nt = niceNum(max, true); [0,.5,1].forEach(f=>{const y=P.t+ih-ih*f;
     svg.appendChild(el('line',{x1:P.l,x2:W-P.r,y1:y,y2:y,class:'axis'}));
-    const t=el('text',{x:P.l-6,y:y+3.5,class:'tick','text-anchor':'end'}); t.textContent=num(max*f); svg.appendChild(t);});
+    const t=el('text',{x:P.l-6,y:y+3.5,class:'tick','text-anchor':'end'}); t.textContent=num(nt*f); svg.appendChild(t);});
   const pts=vals.map((v,i)=>[P.l+ (keys.length>1? iw*i/(keys.length-1):iw/2), P.t+ih-ih*(v/max)]);
   if (pts.length>1){
     svg.appendChild(el('path',{d:'M'+pts.map(p=>p.join(' ')).join(' L'),fill:'none',stroke:C.pal[0],'stroke-width':2,'stroke-linejoin':'round'}));
@@ -315,11 +315,12 @@ function infl(rs){
     if(ps.some(x=>x<m*0.4)) return;      // промо-цена ломает сравнение
     const pa=a.p, pb=b.p;
     if(!pa||!pb) return;
-    diffs.push({name:a.n, from:a.d, to:b.d, pa, pb, pct:(pb/pa-1)*100, q:v.length});
+    const sea = (DATA.spanDays<60) && CAT_W.has((a.n.split('·')[0]||a.n).trim()) ? 1 : 0;
+    diffs.push({name:a.n, from:a.d, to:b.d, pa, pb, pct:(pb/pa-1)*100, q:v.length, sea});
   });
   diffs.sort((a,b)=>(b.pct-a.pct)*state.infDir);
   const inflated=diffs.filter(d=>d.pct>2), defl=diffs.filter(d=>d.pct<-2);
-  const avg=diffs.length? med(diffs.map(d=>d.pct)) : 0;
+  const avg=diffs.length? med(diffs.filter(d=>!d.sea).map(d=>d.pct)) : 0;
   host.innerHTML = `
     <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px">
       <div><div class="kpi" style="padding:10px 14px"><div class="l">Медианный рост</div>
