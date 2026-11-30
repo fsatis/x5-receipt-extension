@@ -141,8 +141,8 @@ function monthChart(rs){
   if (keys.some(k=>k===DATA.period.from.slice(0,7)||k===DATA.period.to.slice(0,7))){
     const defs=el('defs');
     const pat=el('pattern',{id:'hatch',width:6,height:6,patternTransform:'rotate(45)',patternUnits:'userSpaceOnUse'});
-    pat.appendChild(el('rect',{width:6,height:6,fill:'#155e63'}));
-    pat.appendChild(el('rect',{width:2.4,height:6,fill:'#2dd4bf',opacity:.55}));
+    pat.appendChild(el('rect',{width:6,height:6,fill:'rgba(45,212,191,.14)'}));
+    pat.appendChild(el('rect',{width:2.4,height:6,fill:'rgba(45,212,191,.55)'}));
     defs.appendChild(pat); svg.insertBefore(defs, svg.firstChild);
     const fn=el('text',{x:P.l,y:H-2,class:'tick',fill:'var(--dim)'});
     fn.textContent = '* неполный месяц (штриховка) — период начинается или заканчивается в его середине'; svg.appendChild(fn);
@@ -207,10 +207,10 @@ function avgChart(rs){
     const t=el('text',{x:P.l-6,y:y+3.5,class:'tick','text-anchor':'end'}); t.textContent=num(max*f); svg.appendChild(t);});
   const pts=vals.map((v,i)=>[P.l+ (keys.length>1? iw*i/(keys.length-1):iw/2), P.t+ih-ih*(v/max)]);
   if (pts.length>1){
-    svg.appendChild(el('path',{d:'M'+pts.map(p=>p.join(' ')).join(' L'),fill:'none',stroke:'#60a5fa','stroke-width':2,'stroke-linejoin':'round'}));
+    svg.appendChild(el('path',{d:'M'+pts.map(p=>p.join(' ')).join(' L'),fill:'none',stroke:C.pal[0],'stroke-width':2,'stroke-linejoin':'round'}));
   }
   pts.forEach((p,i)=>{
-    const c=el('circle',{cx:p[0],cy:p[1],r:3.2,fill:'var(--card)',stroke:'#60a5fa','stroke-width':2});
+    const c=el('circle',{cx:p[0],cy:p[1],r:3.2,fill:'var(--card)',stroke:C.pal[0],'stroke-width':2});
     const tt=el('title'); tt.textContent=`${keys[i]}: ${money0(vals[i])}`; c.appendChild(tt); svg.appendChild(c);
   });
   keys.forEach((k,i)=>{ if(i%2||keys.length<7){const [yy,mm]=k.split('-');
@@ -255,7 +255,7 @@ function hoursChart(rs){
   c.forEach((v,i)=>{
     const h=ih*(v/max);
     const r=el('rect',{x:P.l+iw*i/24+(iw/24-bw)/2,y:P.t+ih-h,width:bw,height:Math.max(h,1),rx:2,
-      fill: v? '#2dd4bf':'#1b2330',class:'bar'});
+      fill: v? C.acc:'var(--accent-dim)',class:'bar'});
     const tt=el('title'); tt.textContent=`${String(i).padStart(2,'0')}:00 — ${v} ${plural(v,['чек','чека','чеков'])}`; r.appendChild(tt); svg.appendChild(r);
     if(i%6===0){const t=el('text',{x:P.l+iw*i/24+iw/48,y:H-6,class:'tick','text-anchor':'middle'}); t.textContent=i+':00'; svg.appendChild(t);}
   });
@@ -323,20 +323,20 @@ function infl(rs){
   host.innerHTML = `
     <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px">
       <div><div class="kpi" style="padding:10px 14px"><div class="l">Медианный рост</div>
-        <div class="v" style="font-size:20px;color:${avg>0?'#f87171':'#34d399'}">${avg>0?'+':''}${num(avg,1)}%</div></div></div>
+        <div class="v" style="font-size:20px;color:${avg>0?C.bad:C.ok}">${avg>0?'+':''}${num(avg,1)}%</div></div></div>
       <div><div class="kpi" style="padding:10px 14px"><div class="l">Подорожали</div>
-        <div class="v" style="font-size:20px">${inflated.length}<span style="font-size:12px;color:#8b99ad"> / ${diffs.length}</span></div></div></div>
+        <div class="v" style="font-size:20px">${inflated.length}<span style="font-size:12px;color:var(--mut)"> / ${diffs.length}</span></div></div></div>
       <div><div class="kpi" style="padding:10px 14px"><div class="l">Подешевели</div>
-        <div class="v" style="font-size:20px;color:#34d399">${defl.length}</div></div></div>
+        <div class="v" style="font-size:20px;color:C.ok">${defl.length}</div></div></div>
     </div>
     <div class="scroll" style="max-height:230px"><table><thead><tr>
       <th>Товар</th><th>Период</th><th class="num">Было</th><th class="num">Стало</th>
       <th class="num" id="inflSort" style="cursor:pointer" title="сортировать по изменению">Δ ${state.infDir===1?'▲':'▼'}</th></tr></thead><tbody>
       ${diffs.slice(0,14).map(d=>`<tr title="сравнение первой и последней покупки · покупок: ${d.q}"><td style="font-size:12px">${esc(d.name)}<span class="cat-tag">${d.q}×</span></td>
-        <td style="font-size:11px;color:#8b99ad;white-space:nowrap">${ruDate(d.from)} → ${ruDate(d.to)}</td>
-        <td class="num" style="color:#8b99ad">${num(d.pa,2)}</td>
+        <td style="font-size:11px;color:var(--mut);white-space:nowrap">${ruDate(d.from)} → ${ruDate(d.to)}</td>
+        <td class="num" style="color:var(--mut)">${num(d.pa,2)}</td>
         <td class="num">${num(d.pb,2)}</td>
-        <td class="num" style="color:${d.pct>0?'#f87171':'#34d399'}">${d.pct>0?'+':''}${num(d.pct,0)}%</td></tr>`).join('')}
+        <td class="num" style="color:${d.pct>0?C.bad:C.ok}">${d.pct>0?'+':''}${num(d.pct,0)}%</td></tr>`).join('')}
       </tbody></table></div>`;
   document.getElementById('inflSort').onclick = () => { state.infDir *= -1; infl(filtered()); };
 }
@@ -373,7 +373,7 @@ function topItems(rs){
   tb.innerHTML = rows.map(([k,v])=>`<tr class="toprow" data-norm="${esc(k)}" title="нажмите — график цены этого товара">
     <td style="font-size:12px" title="${esc(v.n)}"><span style="display:inline-block;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom">${esc(v.n)}</span><span class="cat-tag">${esc(v.c)}</span></td>
     <td class="num">${v.q.toFixed(v.q%1?2:0)}</td><td class="num">${num(v.s)}</td>
-    <td class="num" style="color:#8b99ad">${num(v.s/v.q,2)}</td></tr>`).join('')
+    <td class="num" style="color:var(--mut)">${num(v.s/v.q,2)}</td></tr>`).join('')
     || '<tr><td colspan="4" class="muted">Нет данных под фильтр</td></tr>';
   // кросс-линк: клик по товару открывает его график цены (товар берётся только из series —
   // с историей повторных покупок; иначе графика не будет)
@@ -412,11 +412,11 @@ function receiptsTable(rs){
       <td>${esc(r.brand)}</td>
       <td class="muted" title="${esc(r.place||'')}" style="font-size:11.5px;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.place||'')}</td>
       <td class="num">${r.items.length}</td>
-      <td class="num"><b>${num(r.total,2)}</b>${r.disc>0?`<div style="font-size:10.5px;color:#34d399">−${num(r.disc,2)}</div>`:''}</td></tr>`;
+      <td class="num"><b>${num(r.total,2)}</b>${r.disc>0?`<div style="font-size:10.5px;color:C.ok">−${num(r.disc,2)}</div>`:''}</td></tr>`;
     if(!open) return head;
     const rows = r.items.map(i=>`<div class="item">
         <span class="nm">${esc(i.n)}<span class="cat-tag">${esc(i.c)}</span></span>
-        <span class="qt">${i.q%1?i.q.toFixed(3):i.q} × ${i.p!=null?num(i.p,2):'—'}${(i.pr&&i.p&&i.pr>i.p+0.001)?` <s style="color:#5d6b7d">${num(i.pr,2)}</s>`:''}</span>
+        <span class="qt">${i.q%1?i.q.toFixed(3):i.q} × ${i.p!=null?num(i.p,2):'—'}${(i.pr&&i.p&&i.pr>i.p+0.001)?` <s style="color:var(--dim)">${num(i.pr,2)}</s>`:''}</span>
         <span class="pr">${num(i.t,2)}</span></div>`).join('');
     return head + `<tr><td colspan="6" style="padding:0 8px 10px 8px"><div class="items">${rows}
       <div class="muted" style="margin-top:8px;font-size:11px">ФД ${r.fd||'—'} · ФПД ${r.fpd||'—'} · ИНН ${r.inn||'—'} · оплата: ${r.card?`карта ${num(r.card,2)}`:''}${r.cash?` нал. ${num(r.cash,2)}`:''}</div></div></td></tr>`;
@@ -536,7 +536,7 @@ function boot(){
   cSel.parentNode.insertBefore(chips, cSel.nextSibling);
   const paint=()=>chips.querySelectorAll('.chip').forEach(b=>{
     const active = (b.dataset.days==='' && !state.days) || (b.dataset.days!=='' && state.days===+b.dataset.days);
-    b.style.background = active ? '#2dd4bf' : ''; b.style.color = active ? '#06251f' : '';});
+    b.style.background = active ? 'C.acc' : ''; b.style.color = active ? '#06251f' : '';});
   chips.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
     state.days = b.dataset.days==='' ? null : +b.dataset.days; paint(); render();});
   paint();
