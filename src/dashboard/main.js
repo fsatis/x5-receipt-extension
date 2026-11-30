@@ -3,7 +3,7 @@ let __X5DATA = globalThis.__X5_DATA__ || window.__X5_INLINE_DATA__ || null;
 let __X5BOOTED = 0;
 const __X5T = setInterval(() => { const d = globalThis.__X5_DATA__ || window.__X5_INLINE_DATA__; if (d && d.receipts && d.receipts.length && (!__X5DATA || !__X5DATA.receipts)) { __X5DATA = d; if (!__X5BOOTED) { __X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); const c = document.getElementById('cnt'); if (c) c.textContent = '— ошибка отрисовки: ' + e.message; } } } }, 120);
 setTimeout(() => clearInterval(__X5T), 8000);
-(function(){ const d = document.documentElement; if(!d.classList.contains('dark') && d.getAttribute('data-theme')!=='dark'){ d.style.setProperty('--card','#ffffff'); d.style.setProperty('--bg','#f5f7fa'); d.style.setProperty('--bg2','#edf0f3'); d.style.setProperty('--fg','#14161a'); d.style.setProperty('--dim','#5A6878'); d.style.setProperty('--mut','#5F6C7C'); } })();
+
 const DATA = __X5DATA;
 if (!DATA || !DATA.receipts) { const c = document.getElementById('cnt'); if (c) c.textContent = '— данные не переданы, обновите через popup'; }
 
@@ -580,4 +580,5 @@ __X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); cons
   targets.forEach(t => spy.observe(t));
 })();
 })();
-</script>
+
+(function(){try{const m=matchMedia('(prefers-color-scheme: dark)');const g=function(){try{return localStorage.getItem('x5-theme');}catch(e){return null;}};const saved=g();const an=typeof applyTheme==='function'?applyTheme:function(){};an(saved&&saved!=='null'?saved:(m&&m.matches?'dark':'light'));const b=document.getElementById('themeBtn');if(b){b.onclick=function(){const e=document.documentElement;const next=e.dataset&&e.dataset.theme==='dark'?'light':'dark';if(next==='dark'){['--card','--bg','--bg2','--fg','--dim','--mut'].forEach(function(p){e.style.removeProperty(p);});}an(next);};}})catch(e){}})();</script>
