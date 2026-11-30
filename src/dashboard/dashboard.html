@@ -121,7 +121,12 @@
 @media (prefers-color-scheme: light),[data-theme=light],:root.light,:root:not([data-theme=dark]){--bg:#f5f7fa;--bg2:#edf0f3;--card:#ffffff;--fg:#14161a;--dim:#5A6878;--mut:#5F6C7C;--line:#d7dce2;--ink:#222a34;}
 .card{background:var(--card);color:var(--fg);box-shadow:none;}
 .pill,.tb,.fh,.pgbtn,.anom{background:var(--bg2);color:var(--fg);}
-:root{--bg:#f5f7fa;--bg2:#edf0f3;--card:#ffffff;--fg:#14161a;--dim:#5A6878;--mut:#5F6C7C;--line:#d7dce2;--ink:#222a34;}[data-theme=dark]{--bg:#161c26;--bg2:#1e2530;--card:#1c2430;--fg:#e6ebf1;--dim:#9aa7b4;--mut:#8f9ba7;--line:#26303d;--ink:#c8d2dc;}</style>
+:root{--bg:#f5f7fa;--bg2:#edf0f3;--card:#ffffff;--fg:#14161a;--dim:#5A6878;--mut:#5F6C7C;--line:#d7dce2;--ink:#222a34;}[data-theme=dark]{--bg:#161c26;--bg2:#1e2530;--card:#1c2430;--fg:#e6ebf1;--dim:#9aa7b4;--mut:#8f9ba7;--line:#26303d;--ink:#c8d2dc;}
+/* светлая тема — дефолт, бьёт любые --tokens (специфичность + !important на фон карточки) */
+body:not(.dark) .card,html:not([data-theme=dark]) .card{background:#ffffff !important;box-shadow:none !important;color:#14161a !important;}
+body:not(.dark) .pill,body:not(.dark) .tb,body:not(.dark) .fh,body:not(.dark) .pgbtn,body:not(.dark) .anom,html:not([data-theme=dark]) .pill,html:not([data-theme=dark]) .tb{background:#edf0f3 !important;color:#14161a !important;}
+body.dark .card,html[data-theme=dark] .card{background:#1c2430 !important;color:#e6ebf1 !important;}
+</style>
 </head>
 <body>
 <div class="wrap">
