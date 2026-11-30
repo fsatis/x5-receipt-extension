@@ -3,6 +3,7 @@ let __X5DATA = globalThis.__X5_DATA__ || window.__X5_INLINE_DATA__ || null;
 let __X5BOOTED = 0;
 const __X5T = setInterval(() => { const d = globalThis.__X5_DATA__ || window.__X5_INLINE_DATA__; if (d && d.receipts && d.receipts.length && (!__X5DATA || !__X5DATA.receipts)) { __X5DATA = d; if (!__X5BOOTED) { __X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); const c = document.getElementById('cnt'); if (c) c.textContent = '— ошибка отрисовки: ' + e.message; } } } }, 120);
 setTimeout(() => clearInterval(__X5T), 8000);
+(function(){ const d = document.documentElement; if(!d.classList.contains('dark') && d.getAttribute('data-theme')!=='dark'){ d.style.setProperty('--card','#ffffff'); d.style.setProperty('--bg','#f5f7fa'); d.style.setProperty('--bg2','#edf0f3'); d.style.setProperty('--fg','#14161a'); d.style.setProperty('--dim','#5A6878'); d.style.setProperty('--mut','#5F6C7C'); } })();
 const DATA = __X5DATA;
 if (!DATA || !DATA.receipts) { const c = document.getElementById('cnt'); if (c) c.textContent = '— данные не переданы, обновите через popup'; }
 
