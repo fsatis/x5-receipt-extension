@@ -58,6 +58,8 @@
   th[data-key]{cursor:pointer;user-select:none}
   th[data-key]:hover{color:var(--acc2)}
   td{padding:8px;border-bottom:1px solid var(--line2);vertical-align:top}
+  tbody tr:nth-child(4n+1):not(.rec-open-row){background:rgba(255,255,255,.02)}
+  #recs tbody tr.rec{cursor:pointer}
   td.num,th.num{text-align:right;font-family:var(--mono);white-space:nowrap}
   tr.rec:hover td{background:#1a2230}
   tr.rec{cursor:pointer}
@@ -90,6 +92,11 @@
   .scroll thead th{z-index:1}
   .tag{font-size:11px;padding:2px 7px;border-radius:999px;background:#1b2330;color:var(--mut);font-family:var(--mono)}
   .src{font-size:9.5px;font-family:var(--mono);color:#7f8fa4;border:1px solid var(--line);border-radius:4px;padding:0 3px;vertical-align:middle}
+  .pgbtn{width:auto;padding:2px 10px;margin:0 2px;font-size:12px;background:#2a2e37;color:#d5d9de;border-radius:6px;cursor:pointer}
+  .pgbtn:disabled{opacity:.4;cursor:default}
+  .pgnum{font-size:12px;color:#b0bcc9}
+  tr.toprow{cursor:pointer}
+  tr.toprow:hover{background:rgba(45,212,191,.06)}
 </style>
 </head>
 <body>

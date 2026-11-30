@@ -33,9 +33,11 @@ function sortRows(rs){
 }
 function filtered(){
   const q = state.q.trim().toLowerCase();
+  const minD = state.days ? new Date(Date.now()-state.days*86400000).toISOString().slice(0,10) : null;
   const out = DATA.receipts.filter(r=>{
     if (state.month!=='all' && r.m!==state.month) return false;
     if (state.cat!=='all' && !r.items.some(i=>i.c===state.cat)) return false;
+    if (minD && r.d < minD) return false;
     if (q){
       const hay = (r.brand+' '+r.place+' '+r.items.map(i=>i.n).join(' ')).toLowerCase();
       if (!hay.includes(q)) return false;
@@ -326,17 +328,41 @@ function topItems(rs){
   const its=itemsOf(rs), agg={};
   its.forEach(i=>{const k=i.norm; (agg[k]=agg[k]||{n:i.n,q:0,s:0,c:i.c}).q+=i.q; agg[k].s+=i.t;});
   const rows=Object.entries(agg).sort((a,b)=>b[1].s-a[1].s).slice(0,40);
-  tb.innerHTML = rows.map(([k,v])=>`<tr><td style="font-size:12px" title="${esc(v.n)}"><span style="display:inline-block;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom">${esc(v.n)}</span><span class="cat-tag">${esc(v.c)}</span></td>
+  tb.innerHTML = rows.map(([k,v])=>`<tr class="toprow" data-norm="${esc(k)}" title="нажмите — график цены этого товара">
+    <td style="font-size:12px" title="${esc(v.n)}"><span style="display:inline-block;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom">${esc(v.n)}</span><span class="cat-tag">${esc(v.c)}</span></td>
     <td class="num">${v.q.toFixed(v.q%1?2:0)}</td><td class="num">${num(v.s)}</td>
     <td class="num" style="color:#8b99ad">${num(v.s/v.q,2)}</td></tr>`).join('')
     || '<tr><td colspan="4" class="muted">Нет данных под фильтр</td></tr>';
+  // кросс-линк: клик по товару открывает его график цены (товар берётся только из series —
+  // с историей повторных покупок; иначе графика не будет)
+  tb.querySelectorAll('tr.toprow').forEach(tr=>tr.onclick=()=>{
+    const k = tr.dataset.norm;
+    if (!DATA.series.some(s=>s.norm===k)) return;
+    state.item = k;
+    priceChart();
+    document.getElementById('ch-price').scrollIntoView({behavior:'smooth', block:'center'});
+  });
 }
 
 /* ---------- таблица чеков ---------- */
+const PAGE = 50;
 function receiptsTable(rs){
   const tb=document.querySelector('#recs tbody');
-  document.getElementById('cnt').textContent = `— показано ${rs.length} из ${DATA.receipts.length}`;
-  tb.innerHTML = rs.map(r=>{
+  const pages = Math.max(1, Math.ceil(rs.length/PAGE));
+  state.page = Math.min(state.page||1, pages);
+  const slice = rs.slice((state.page-1)*PAGE, state.page*PAGE);
+  const nav = pages>1
+    ? ` <button class="pgbtn" data-pg="prev" ${state.page<=1?'disabled':''}>‹</button>`+
+      ` <span class="pgnum">${state.page} / ${pages}</span>`+
+      ` <button class="pgbtn" data-pg="next" ${state.page>=pages?'disabled':''}>›</button>`
+    : '';
+  document.getElementById('cnt').innerHTML =
+    `— показано ${slice.length} из ${rs.length} (всего в базе ${DATA.receipts.length})${nav}`;
+  document.querySelectorAll('#cnt .pgbtn').forEach(b=>b.onclick=()=>{
+    state.page += b.dataset.pg==='next'?1:-1;
+    pageKeep = true; render();
+  });
+  tb.innerHTML = slice.map(r=>{
     const open = state.open.has(r.id);
     const head = `<tr class="rec ${open?'open':''}" data-id="${esc(r.id)}">
       <td style="white-space:nowrap"><span class="chev">▸</span> ${ruDate(r.d)}</td>
@@ -356,7 +382,7 @@ function receiptsTable(rs){
   tb.querySelectorAll('tr.rec').forEach(tr=>tr.onclick=()=>{
     const id=tr.dataset.id;
     state.open.has(id)?state.open.delete(id):state.open.add(id);
-    receiptsTable(filtered());
+    receiptsTable(rs); // та же страница, без сброса
   });
 }
 
@@ -398,7 +424,10 @@ function paintSort(){
   });
 }
 
+let pageKeep = false; // true только когда render вызван из пагинации
 function render(){
+  if (!pageKeep) state.page = 1; // смена фильтров/сортировки — на первую страницу
+  pageKeep = false;
   const rs = filtered(), its = itemsOf(rs);
   kpis(rs, its);
   monthChart(rs); catChart(rs, rs.reduce((a,r)=>a+r.total,0)); avgChart(rs); placeChart(rs); hoursChart(rs);
@@ -423,8 +452,20 @@ function boot(){
     DATA.cats.map(c=>`<option value="${c}">${c}</option>`).join('');
   cSel.onchange=()=>{state.cat=cSel.value; render();};
   document.getElementById('q').oninput=e=>{state.q=e.target.value; render();};
+  // пресеты периода: 30д / 90д / год / всё
+  const chips=document.createElement('div');
+  chips.className='chips'; chips.style.cssText='display:flex;gap:6px;margin:10px 0 0;flex-wrap:wrap';
+  chips.innerHTML = [[30,'30 дней'],[90,'90 дней'],[365,'год'],[null,'весь период']]
+    .map(([d,label])=>`<button class="ghost chip" data-days="${d??''}" style="width:auto;padding:5px 12px;margin:0;font-size:12px">${label}</button>`).join('');
+  cSel.parentNode.insertBefore(chips, cSel.nextSibling);
+  const paint=()=>chips.querySelectorAll('.chip').forEach(b=>{
+    const active = (b.dataset.days==='' && !state.days) || (b.dataset.days!=='' && state.days===+b.dataset.days);
+    b.style.background = active ? '#2dd4bf' : ''; b.style.color = active ? '#06251f' : '';});
+  chips.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
+    state.days = b.dataset.days==='' ? null : +b.dataset.days; paint(); render();});
+  paint();
   document.getElementById('reset').onclick=()=>{
-    state.q='';state.month='all';state.cat='all';
+    state.q='';state.month='all';state.cat='all';state.days=null;
     document.getElementById('q').value='';mSel.value='all';cSel.value='all';render();};
   document.getElementById('csv').onclick=csvExport;
   document.querySelectorAll('#recs thead th[data-key]').forEach(th=>{

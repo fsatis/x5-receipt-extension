@@ -155,9 +155,11 @@ export async function sync({ months = 12, from, to, networks = DEFAULT_NETWORKS,
         if (onAuthError) { try { onAuthError(msg); } catch { /* ignore */ } }
         break;
       }
-      // не-auth: одна повторная попытка того же месяца, иначе записали и идём дальше
-      log(`месяц ${mFrom}: попытка 1 упала (${msg}), повтор через 60 с`);
-      await sleep(60000); // пауза с keepalive: не даём MV3 убить воркер
+      // не-auth: одна повторная попытка того же месяца, иначе записали и идём дальше.
+      // 429 — X5 просит помедленнее: ждём 2 минуты вместо обычной минуты
+      const wait = msg.includes("429") ? 120000 : 60000;
+      log(`месяц ${mFrom}: попытка 1 упала (${msg}), повтор через ${wait/1000} с`);
+      await sleep(wait); // пауза с keepalive: не даём MV3 убить воркер
       try {
         got = await syncMonth(db, mFrom, mTo, { networks, maxPages, delayMs, stats, log });
       } catch (e2) {
