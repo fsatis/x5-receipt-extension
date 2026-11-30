@@ -50,6 +50,11 @@ function median(arr) {
   return a.length % 2 ? a[mid] : (a[mid - 1] + a[mid]) / 2;
 }
 
+function ruDate(iso) { const [y, m, d] = (iso || "").split("-"); return d && m && y ? `${d}.${m}.${y}` : iso; }
+
+function plural(n, f) { const a = Math.abs(n) % 100, b = a % 10;
+  return a > 10 && a < 20 ? f[2] : b > 1 && b < 5 ? f[1] : b === 1 ? f[0] : f[2]; }
+
 function anomalies(recs, series) {
   const out = [];
   const its = recs.flatMap((r) => r.items);
@@ -68,8 +73,8 @@ function anomalies(recs, series) {
   hikes.sort((a, b) => b[0] - a[0]);
   for (const [pct, s, prev, last] of hikes.slice(0, 4)) {
     out.push({ lvl: "bad", icon: "📈",
-      title: `«${s.name}» подорожал на ${Math.round(pct * 100)}%`,
-      text: `было ~${money(prev)} → стало ${money(last)} (последняя покупка ${s.points[s.points.length-1].d}, всего ${s.points.length} покупок)` });
+      title: `+${Math.round(pct * 100)}% · «${s.name}»`,
+      text: `цена выросла: ~${money(prev)} → ${money(last)} (последняя покупка ${ruDate(s.points[s.points.length-1].d)}, всего ${s.points.length} ${plural(s.points.length, ["покупка", "покупки", "покупок"])})` });
   }
 
   // 2) промо-цены
@@ -82,7 +87,7 @@ function anomalies(recs, series) {
   }
   for (const [s, p, med] of promos.slice(0, 3)) {
     out.push({ lvl: "info", icon: "🏷️", title: `Промо-цена: ${s.name}`,
-      text: `${p.d}: ${money(p.p)} при обычной ~${money(med)} — скидка ${Math.round(100 - p.p / med * 100)}%` });
+      text: `${ruDate(p.d)}: ${money(p.p)} при обычной ~${money(med)} — скидка ${Math.round(100 - p.p / med * 100)}%` });
   }
 
   // 3) дубли
@@ -94,14 +99,14 @@ function anomalies(recs, series) {
       const sameFd = a.fd && a.fd === b.fd;
       if (sameTotal || sameFd)
         out.push({ lvl: "bad", icon: "♻️", title: "Похоже на дубль чека",
-          text: `${a.receiptDate} ${a.receiptTime || ""} и ${b.receiptTime || ""} — ${a.brand}, обе суммы ${money(a.total)}` });
+          text: `${ruDate(a.receiptDate)} ${a.receiptTime || ""} и ${b.receiptTime || ""} — ${a.brand}, обе суммы ${money(a.total)}` });
     }
 
   // 4) поздние покупки
   const late = recs.filter((r) => r.receiptTime && r.receiptTime >= "22:00");
   if (late.length)
     out.push({ lvl: "info", icon: "🌙",
-      title: `${late.length} чек(ов) после 22:00 — ${money(late.reduce((s, r) => s + (r.total || 0), 0))}`,
+      title: `${late.length} ${plural(late.length, ["чек", "чека", "чеков"])} после 22:00 — ${money(late.reduce((s, r) => s + (r.total || 0), 0))}`,
       text: "поздние походы в магазин: " + late.slice(0, 4).map((r) => `${r.receiptDate} ${r.receiptTime} (${money(r.total)})`).join(", ") });
 
   // 5) доля алкоголя/табака
@@ -165,7 +170,7 @@ function buildData(recs) {
   const sum = (fn) => Math.round(recs.reduce((s, r) => s + (fn(r) || 0), 0) * 100) / 100;
   return {
     generated: new Date().toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }),
-    source: `X5 Клуб · ${recs.length} чек(ов)`,
+    source: `X5 Клуб · ${recs.length} ${plural(recs.length, ["чек", "чека", "чеков"])}`,
     stats: {
       discount: sum((r) => (r.discount || 0) - (r.pointsPaid || 0)),
       regular_total: sum((r) => r.totalRegular ?? r.total ?? 0),

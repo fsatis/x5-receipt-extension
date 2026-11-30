@@ -26,7 +26,7 @@
   .kpi{background:linear-gradient(180deg,var(--card),#12171f);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
   .kpi .l{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#8494a8}
   .kpi .v{font-family:var(--mono);font-size:23px;font-weight:600;margin-top:6px;letter-spacing:-.5px}
-  .kpi .n{font-size:11.5px;color:#9aa8bb;margin-top:3px;line-height:1.35}
+  .kpi .n{font-size:12px;color:#b0bcc9;margin-top:3px;line-height:1.35}
   .grid{display:grid;gap:14px}
   .g2{grid-template-columns:1.35fr 1fr}
   .g2b{grid-template-columns:1fr 1fr}
@@ -34,10 +34,10 @@
   @media(max-width:900px){.g2,.g2b,.g3{grid-template-columns:1fr}}
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px 14px;overflow:hidden}
   .card h2{margin:0 0 2px;font-size:14px;font-weight:600;letter-spacing:.01em}
-  .card .hint{color:var(--dim);font-size:11.5px;margin-bottom:10px}
+  .card .hint{color:#8fa0b3;font-size:12px;margin-bottom:10px}
   svg{display:block;width:100%;height:auto;overflow:visible}
   .axis{stroke:var(--line2);stroke-width:1}
-  .tick{fill:#7f8fa4;font-size:10.5px;font-family:var(--mono)}
+  .tick{fill:#93a3b8;font-size:11px;font-family:var(--mono)}
   .bar{transition:opacity .15s}
   .bar:hover{opacity:.75}
   .lg{display:flex;flex-direction:column;gap:7px;margin-top:4px}
@@ -52,7 +52,7 @@
   .hbrow .t b{font-family:var(--mono);font-weight:500}
   .hbar{height:8px;border-radius:6px;background:#1b2330;overflow:hidden}
   .hbar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--acc2),var(--acc))}
-  table{width:100%;border-collapse:collapse;font-size:13px}
+  table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
   th{text-align:left;color:var(--dim);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.07em;
      padding:7px 8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);white-space:nowrap}
   th[data-key]{cursor:pointer;user-select:none}
@@ -86,6 +86,8 @@
   .muted{color:var(--dim);font-size:12px}
   .foot{margin-top:26px;color:var(--dim);font-size:11.5px;line-height:1.7;border-top:1px solid var(--line2);padding-top:14px}
   .scroll{max-height:560px;overflow:auto;margin:0 -6px}
+  .scroll table{border-collapse:separate;border-spacing:0}
+  .scroll thead th{z-index:1}
   .tag{font-size:11px;padding:2px 7px;border-radius:999px;background:#1b2330;color:var(--mut);font-family:var(--mono)}
   .src{font-size:9.5px;font-family:var(--mono);color:#7f8fa4;border:1px solid var(--line);border-radius:4px;padding:0 3px;vertical-align:middle}
 </style>
