@@ -3,6 +3,8 @@ const DATA = globalThis.__X5_DATA__;
 if (!DATA || !DATA.receipts) { const c = document.getElementById('cnt'); if (c) c.textContent = '— данные не переданы, обновите через popup'; }
 
 
+
+
 const C = {acc:'#5eead4', acc2:'#60a5fa', warn:'#fbbf24', bad:'#f87171', ok:'#34d399', vio:'#a78bfa',
            pal: ['#56b4e9','#e69f00','#009e73','#f0e442','#0072b2','#d55e00','#cc79a7','#2dd4bf','#a78bfa','#f87171','#fbbf24','#34d399','#60a5fa','#fb923c','#22d3ee','#e879f9','#94a3b8']};
 const money = v => (v>=1000 ? Math.round(v).toLocaleString('ru-RU') : v.toFixed(2).replace('.',',')) + ' ₽';
@@ -20,6 +22,19 @@ const el = (t, a={}) => { const n = document.createElementNS(NS, t); for (const 
 // и не должны попадать в innerHTML сырыми (OWASP: инъекция в DOM расширения)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const state = {q:'', month:'all', cat:'all', open:new Set(), item:null, sort:{key:'d', dir:1}};
+
+/* ---------- тема ---------- */
+function applyTheme(t){
+  document.documentElement.dataset.theme = t;
+  try{ localStorage.setItem('x5-theme', t); }catch(e){}
+}
+(function(){
+  let saved = null; try{ saved = localStorage.getItem('x5-theme'); }catch(e){}
+  applyTheme(saved || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+  document.getElementById('themeBtn').onclick = () =>
+    applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+})();
+
 
 function sortRows(rs){
   const {key, dir} = state.sort;
@@ -109,12 +124,12 @@ function monthChart(rs){
     const v=agg[k].sum, h=ih*(v/max), x=P.l+gap*i+(gap-bw)/2, y=P.t+ih-h;
     // неполный месяц: первый (период начался в его середине) или последний (сегодня внутри него)
     const partial = k===DATA.period.from.slice(0,7) || k===DATA.period.to.slice(0,7);
-    const r = el('rect',{x,y,width:bw,height:Math.max(h,1),rx:3,fill:'#2dd4bf',class:'bar',
+    const r = el('rect',{x,y,width:bw,height:Math.max(h,1),rx:3,fill:'var(--acc)',class:'bar',
       opacity: partial? .45: 1});
     const tt = el('title'); tt.textContent = `${k}: ${money0(v)} · ${agg[k].n} ${plural(agg[k].n,['чек','чека','чеков'])}${partial?' · НЕПОЛНЫЙ месяц':''}`; r.appendChild(tt);
     svg.appendChild(r);
     if (v>0){
-      const tv=el('text',{x:x+bw/2,y:y-5,class:'tick','text-anchor':'middle',fill:'#9fb0c6'});
+      const tv=el('text',{x:x+bw/2,y:y-5,class:'tick','text-anchor':'middle',fill:'var(--mut)'});
       tv.textContent = num(v)+(partial?'*':''); svg.appendChild(tv);
     }
     const [yy,mm]=k.split('-');
@@ -122,7 +137,7 @@ function monthChart(rs){
     tl.textContent = MON[+mm-1]+' '+yy.slice(2)+(partial?'*':''); svg.appendChild(tl);
   });
   if (keys.some(k=>k===DATA.period.from.slice(0,7)||k===DATA.period.to.slice(0,7))){
-    const fn=el('text',{x:P.l,y:H-2,class:'tick',fill:'#7f8fa4'});
+    const fn=el('text',{x:P.l,y:H-2,class:'tick',fill:'var(--dim)'});
     fn.textContent = '* неполный месяц (период начинается/заканчивается в его середине)'; svg.appendChild(fn);
   }
   host.appendChild(svg);
@@ -151,11 +166,11 @@ function catChart(rs, receiptTotal){
     const tt=el('title'); tt.textContent=`${k}: ${money0(v)} (${(frac*100).toFixed(1)}%)`; c.appendChild(tt);
     svg.appendChild(c); off+=frac*C2;
   });
-  const c1=el('text',{x:cx,y:cy-2,'text-anchor':'middle',fill:'#e8edf5','font-size':'15','font-family':'ui-monospace,monospace','font-weight':'600'});
+  const c1=el('text',{x:cx,y:cy-2,'text-anchor':'middle',fill:'var(--fg)','font-size':'15','font-family':'ui-monospace,monospace','font-weight':'600'});
     // центр = сумма по ЧЕКАМ (та же, что в KPI «Потрачено»), а не по позициям —
   // раньше цифры расходились на ±1 ₽ и подрывали доверие
   c1.textContent = Math.round(receiptTotal).toLocaleString('ru-RU'); svg.appendChild(c1);
-  const c2=el('text',{x:cx,y:cy+14,'text-anchor':'middle',fill:'#5d6b7d','font-size':'9.5'}); c2.textContent='₽ по чекам · доли по позициям'; svg.appendChild(c2);
+  const c2=el('text',{x:cx,y:cy+14,'text-anchor':'middle',fill:'var(--dim)','font-size':'9.5'}); c2.textContent='₽ по чекам · доли по позициям'; svg.appendChild(c2);
   const note=el('title'); note.textContent='Доли считаются по суммам позиций; итог — по чекам. X5 округляет позиции, возможна разница ±1 ₽'; svg.appendChild(note);
   host.appendChild(svg);
   const lg=document.createElement('div'); lg.className='lg'; lg.style.flex='1'; lg.style.minWidth='180px';
@@ -188,7 +203,7 @@ function avgChart(rs){
     svg.appendChild(el('path',{d:'M'+pts.map(p=>p.join(' ')).join(' L'),fill:'none',stroke:'#60a5fa','stroke-width':2,'stroke-linejoin':'round'}));
   }
   pts.forEach((p,i)=>{
-    const c=el('circle',{cx:p[0],cy:p[1],r:3.2,fill:'#0d1014',stroke:'#60a5fa','stroke-width':2});
+    const c=el('circle',{cx:p[0],cy:p[1],r:3.2,fill:'var(--card)',stroke:'#60a5fa','stroke-width':2});
     const tt=el('title'); tt.textContent=`${keys[i]}: ${money0(vals[i])}`; c.appendChild(tt); svg.appendChild(c);
   });
   keys.forEach((k,i)=>{ if(i%2||keys.length<7){const [yy,mm]=k.split('-');
@@ -264,9 +279,9 @@ function priceChart(){
     const t=el('text',{x:P.l-6,y:y+3.5,class:'tick','text-anchor':'end'});
     t.textContent=num(v, nice<1?2:0); svg.appendChild(t);
   }
-  svg.appendChild(el('path',{d:'M'+ps.map((p,i)=>`${X(i)} ${Y(p.p)}`).join(' L'),fill:'none',stroke:'#5eead4','stroke-width':2}));
+  svg.appendChild(el('path',{d:'M'+ps.map((p,i)=>`${X(i)} ${Y(p.p)}`).join(' L'),fill:'none',stroke:'var(--acc)','stroke-width':2}));
   ps.forEach((p,i)=>{
-    const c=el('circle',{cx:X(i),cy:Y(p.p),r:3.4,fill:'#0d1014',stroke:'#5eead4','stroke-width':2});
+    const c=el('circle',{cx:X(i),cy:Y(p.p),r:3.4,fill:'var(--card)',stroke:'var(--acc)','stroke-width':2});
     const tt=el('title'); tt.textContent=`${p.d}: ${p.p.toFixed(2)} ₽ × ${p.q}`; c.appendChild(tt); svg.appendChild(c);
   });
   const stepLbl = Math.max(1, Math.ceil(ps.length/6));
@@ -316,10 +331,25 @@ function infl(rs){
 }
 
 /* ---------- аномалии ---------- */
+// inline SVG (Lucide-стиль) вместо эмодзи: шрифты эмодзи пляшут по ОС
+const AICONS = {
+  '📈':'<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
+  '🏷️':'<path d="M20.6 13.4 12 22 2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8Z"/><circle cx="7" cy="7" r="1.5"/>',
+  '♻️':'<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>',
+  '🌙':'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>',
+  '💸':'<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+  '🪙':'<circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 9.5c0-1 1.3-1.5 3-1.5s3 .5 3 1.5-1.3 1.5-3 1.5-3 .5-3 1.5 1.3 1.5 3 1.5 3-.5 3-1.5"/>',
+  '🎁':'<rect x="3" y="8" width="18" height="4"/><path d="M12 8v13M5 12v9h14v-9"/><path d="M12 8c-2 0-4-1-4-3s3-2 4 3c1-5 4-4 4-3s-2 3-4 3Z"/>',
+  '🔍':'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.5-4.5"/>',
+};
+const aicon = (n) => {
+  const body = AICONS[n] || '<circle cx="12" cy="12" r="9"/><path d="M12 8h.01M12 11v5"/>';
+  return `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none">${body}</svg>`;
+};
 function anoms(){
   const host=document.getElementById('anoms');
   host.innerHTML = DATA.anomalies.map(a=>`<div class="a ${a.lvl}">
-    <div class="ic">${a.icon||'•'}</div><div><div class="tt">${esc(a.title)}</div><div class="dd">${esc(a.text)}</div></div></div>`).join('')
+    <div class="ic" style="display:flex;align-items:center">${aicon(a.icon)}</div><div><div class="tt">${esc(a.title)}</div><div class="dd">${esc(a.text)}</div></div></div>`).join('')
     || '<div class="muted">Ничего подозрительного не найдено.</div>';
 }
 
