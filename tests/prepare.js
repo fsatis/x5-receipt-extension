@@ -42,6 +42,9 @@ writeFileSync(join(root, "src/dashboard/main.js"), main);
 
 let ext = tpl.slice(0, start - "<script>".length) + tpl.slice(end + "</script>".length);
 ext = ext.replace("</body>", '<script src="main.js"></script>\n</body>');
+if (!/<script[^>]*src="loader.js"/.test(ext)) {
+  ext = ext.replace("</style>", '</style>\n  <script type="module" src="loader.js"></script>', 1);
+}
 if (/<script>/.test(ext)) throw new Error("в шаблоне больше одного inline-скрипта — расширить prepare.js");
 writeFileSync(join(root, "src/dashboard/template.extension.html"), ext);
 console.log("main.js и template.extension.html перегенерированы");

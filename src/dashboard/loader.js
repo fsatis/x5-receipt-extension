@@ -206,6 +206,9 @@ function buildData(recs) {
 }
 
 async function init() {
+  // document.write шаблона подставляет loader.js снова — не запускаться повторно
+  if (globalThis.__X5_BOOTED__) return;
+  globalThis.__X5_BOOTED__ = 1;
   const recs = await loadAll();
   // CSP расширения (script-src 'self') блокирует inline-скрипт шаблона,
   // поэтому используем prepared-версию шаблона: скрипт вынесен в main.js,
