@@ -81,6 +81,7 @@
        padding:2px 11px;font-size:12px;cursor:pointer;font-family:inherit}
   .chip.on,.tb.on,.fh.on,.pgbtn.on{background:var(--acc);color:#03211d;border-color:transparent}
   .chip:hover,.tb:hover,.fh:hover{background:var(--line2)}
+  .chips .chip{width:auto;padding:5px 12px;margin:0;font-size:12px}
   input,select{background:var(--bg2);border:1px solid var(--line);color:var(--fg);border-radius:9px;padding:8px 11px;font-size:16px;outline:none}
   input:focus,select:focus{border-color:var(--acc2)}input{flex:1;min-width:200px}
   .anom{display:flex;flex-direction:column;gap:10px;background:var(--bg2);color:var(--fg)}
@@ -253,6 +254,9 @@ const C = {acc:'#5eead4', acc2:'#60a5fa', warn:'#fbbf24', bad:'#f87171', ok:'#34
 const money = v => (v>=1000 ? Math.round(v).toLocaleString('ru-RU') : v.toFixed(2).replace('.',',')) + ' ₽';
 const money0 = v => Math.round(v).toLocaleString('ru-RU') + ' ₽';
 const num = (v,d=0) => Number(v).toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
+const niceNum = (range, round) => { const exp = Math.floor(Math.log10(range)); const frac = range / Math.pow(10, exp);
+  const step = round ? (frac < 1.5 ? 1 : frac < 3 ? 2 : frac < 7 ? 5 : 10) : (frac < 1 ? 1 : frac < 2 ? 2 : frac < 5 ? 5 : 10);
+  return step * Math.pow(10, exp); };
 const ruDate = s => s ? s.split('-').reverse().join('.') : '';
 const med = a => { if(!a.length) return 0; const b=[...a].sort((x,y)=>x-y); const m=b.length>>1;
   return b.length%2 ? b[m] : (b[m-1]+b[m])/2; };
@@ -414,13 +418,14 @@ function catChart(rs, receiptTotal){
     const tt=el('title'); tt.textContent=`${k}: ${money0(v)} (${(frac*100).toFixed(1)}%)`; c.appendChild(tt);
     svg.appendChild(c); off+=frac*C2;
   });
-  const c1=el('text',{x:cx,y:cy-2,'text-anchor':'middle',fill:'var(--fg)','font-size':'15','font-family':'ui-monospace,monospace','font-weight':'600'});
+  const c1=el('text',{x:cx,y:cy-2,'text-anchor':'middle',fill:'var(--fg)','font-size':'16','font-family':'ui-monospace,monospace','font-weight':'600'});
     // центр = сумма по ЧЕКАМ (та же, что в KPI «Потрачено»), а не по позициям —
   // раньше цифры расходились на ±1 ₽ и подрывали доверие
   c1.textContent = Math.round(receiptTotal).toLocaleString('ru-RU'); svg.appendChild(c1);
-  const c2=el('text',{x:cx,y:cy+14,'text-anchor':'middle',fill:'var(--dim)','font-size':'9.5'}); c2.textContent='₽ по чекам · доли по позициям'; svg.appendChild(c2);
   const note=el('title'); note.textContent='Доли считаются по суммам позиций; итог — по чекам. X5 округляет позиции, возможна разница ±1 ₽'; svg.appendChild(note);
   host.appendChild(svg);
+  const cap=document.createElement('div'); cap.className='hint'; cap.style.cssText='flex:1 0 100%;text-align:center;margin:6px 0 0;color:var(--mut);font-size:12px';
+  cap.textContent='₽ по чекам · доли по позициям'; host.appendChild(cap);
   const lg=document.createElement('div'); lg.className='lg'; lg.style.flex='1'; lg.style.minWidth='180px';
   lg.innerHTML = rows.map(([k,v],i)=>`<div class="lgrow ${state.cat===k?'on':''}" data-cat="${esc(k)}">
      <span class="sw" style="background:${C.pal[(i*3+1)%C.pal.length]}"></span>
@@ -776,11 +781,11 @@ function boot(){
   const chips=document.createElement('div');
   chips.className='chips'; chips.style.cssText='display:flex;gap:6px;margin:10px 0 0;flex-wrap:wrap';
   chips.innerHTML = [[30,'30 дней'],[90,'90 дней'],[365,'год'],[null,'весь период']]
-    .map(([d,label])=>`<button class="ghost chip" data-days="${d??''}" style="width:auto;padding:5px 12px;margin:0;font-size:12px">${label}</button>`).join('');
+    .map(([d,label])=>`<button class="chip" data-days="${d??''}">${label}</button>`).join('');
   cSel.parentNode.insertBefore(chips, cSel.nextSibling);
   const paint=()=>chips.querySelectorAll('.chip').forEach(b=>{
     const active = (b.dataset.days==='' && !state.days) || (b.dataset.days!=='' && state.days===+b.dataset.days);
-    b.style.background = active ? 'C.acc' : ''; b.style.color = active ? '#06251f' : '';});
+    b.classList.toggle('on', active);});
   chips.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
     state.days = b.dataset.days==='' ? null : +b.dataset.days; paint(); render();});
   paint();
@@ -816,9 +821,7 @@ __X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); cons
   targets.forEach(t => spy.observe(t));
 })();
 })();
-);const g=function(){try{return localStorage.getItem('x5-theme');}catch(e){return null;}};const saved=g();const an=typeof applyTheme==='function'?applyTheme:function(){};an(saved&&saved!=='null'?saved:(m&&m.matches?'dark':'light'));const b=document.getElementById('themeBtn');if(b){b.onclick=function(){const e=document.documentElement;const next=e.dataset&&e.dataset.theme==='dark'?'light':'dark';if(next==='dark'){['--card','--bg','--bg2','--fg','--dim','--mut'].forEach(function(p){e.style.removeProperty(p);});}an(next);};}})catch(e){}})();
-
-(function(){if(globalThis.__x5ThemeInitDone)return;globalThis.__x5ThemeInitDone=1;try{const an=typeof applyTheme==="function"?applyTheme:function(){};const m=matchMedia("(prefers-color-scheme: dark)");let saved=null;try{saved=localStorage.getItem("x5-theme");}catch(e){}const t=(saved&&saved!=="null")?saved:(m&&m.matches?"dark":"light");const el=document.documentElement;function lightInline(){el.style.setProperty("--card","#ffffff");el.style.setProperty("--bg","#f5f7fa");el.style.setProperty("--bg2","#edf0f3");el.style.setProperty("--fg","#14161a");el.style.setProperty("--dim","#5A6878");el.style.setProperty("--mut","#5F6C7C");}function clearInline(){["--card","--bg","--bg2","--fg","--dim","--mut"].forEach(function(p){el.style.removeProperty(p);});}if(t==="dark"){clearInline();}else{lightInline();}el.dataset.theme=t;an(t);const b=document.getElementById("themeBtn");if(b){b.onclick=function(){const el2=document.documentElement;const next=el2.dataset.theme==="dark"?"light":"dark";if(next==="dark"){clearInline();}else{lightInline();}el2.dataset.theme=next;an(next);try{localStorage.setItem("x5-theme",next);}catch(e2){};};}})catch(e){} })();</script></script>
+</script>
   <div id="toasts" style="position:fixed;right:18px;bottom:18px;z-index:100;display:flex;flex-direction:column;gap:8px"></div>
 </body>
 </html>

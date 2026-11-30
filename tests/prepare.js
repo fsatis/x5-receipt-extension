@@ -45,16 +45,16 @@ if (process.argv.includes("--sync")) {
 
 if (tpl.indexOf("<script>") === -1) throw new Error("в template.html нет inline-скрипта: восстановить исходник (prepare.js --sync)");
 const start = tpl.indexOf("<script>");
-const end = tpl.indexOf("</script>", start) + "</script>".length;
-if (/<script>/.test(tpl.slice(end))) throw new Error("в шаблоне больше одного inline-скрипта — расширить prepare.js");
-const body = tpl.slice(start + 8, end);
+const close = tpl.indexOf("</script>", start);
+const body = tpl.slice(start + 8, close);
+if (/<script>/.test(tpl.slice(close + 9))) throw new Error("в шаблоне больше одного inline-скрипта — расширить prepare.js");
 if (!body.includes(ph)) throw new Error("в template.html нет строки const DATA = __DATA__; — исходник не восстановлен (в нём лежат реальные данные?)");
 const rest = body.split(ph)[1].replace(/^\n+/, "");
 const mainOut = (typeof HEADER !== "undefined" ? HEADER : headerFromMain()) + "\n\n\n\n\n\n" + rest;
 if (mainOut.includes(ph)) throw new Error("main.js всё ещё содержит плейсхолдер — ошибка сборки");
 writeFileSync(mainPath, mainOut);
 
-let ext = tpl.slice(0, start - "<script>".length) + tpl.slice(end);
+let ext = tpl.slice(0, start) + tpl.slice(close + "</script>".length);
 if (!/<script[^>]*src="main.js"/.test(ext)) ext = ext.replace("</body>", '<script src="main.js"></script>\n</body>', 1);
 if (!/<script[^>]*src="loader.js"/.test(ext)) ext = ext.replace("</style>", '</style>\n  <script type="module" src="loader.js"></script>', 1);
 if (/<script>/.test(ext)) throw new Error("в template.extension.html остался inline-скрипта — расширить prepare.js");
