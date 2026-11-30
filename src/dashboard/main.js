@@ -545,7 +545,7 @@ function boot(){
   chips.className='chips'; chips.style.cssText='display:flex;gap:6px;margin:10px 0 0;flex-wrap:wrap';
   chips.innerHTML = [[30,'30 дней'],[90,'90 дней'],[365,'год'],[null,'весь период']]
     .map(([d,label])=>`<button class="chip" data-days="${d??''}">${label}</button>`).join('');
-  cSel.parentNode.insertBefore(chips, cSel.nextSibling);
+  document.querySelector('.filters').after(chips);
   const paint=()=>chips.querySelectorAll('.chip').forEach(b=>{
     const active = (b.dataset.days==='' && !state.days) || (b.dataset.days!=='' && state.days===+b.dataset.days);
     b.classList.toggle('on', active);});

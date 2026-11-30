@@ -15,13 +15,12 @@
     --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
   }
   html[data-theme="light"]{
-    --bg:#f1f4f7; --bg2:#e9eef2; --card:#ffffff; --line:#dbe3ea; --line2:#eef1f5;
-    --fg:#101826; --mut:#5F6C7C; --dim:#5A6878; --zb:rgba(16,24,38,.045);
-    --acc:#0d9488; --acc2:#2563eb; --warn:#b45309; --bad:#dc2626; --ok:#059669; --vio:#7c3aed;
-    --accent-dim:rgba(13,148,136,.12); --surface2:var(--bg2);
+    --bg:#f5f7fa;--bg2:#edf0f3;--card:#ffffff;--fg:#14161a;--dim:#5A6878;--mut:#5F6C7C;--line:#d7dce2;--line2:#eef1f5;--zb:rgba(16,24,38,.045);
+    --acc:#0d9488;--acc2:#2563eb;--warn:#b45309;--bad:#dc2626;--ok:#059669;--vio:#7c3aed;
+    --accent-dim:rgba(13,148,136,.12);--surface2:var(--bg2);--ink:#222a34;
   }
   html[data-theme="light"] .card{box-shadow:0 2px 10px rgba(16,24,38,.06)}
-  *{box-sizing:border-box
+  *{box-sizing:border-box}
   [data-theme="light"] .card{background:var(--card)}
 [data-theme="dark"] .card{background:var(--kpi-bg,var(--card))}}
   body{margin:0;background:radial-gradient(1200px 700px at 15% -10%,var(--bg2) 0%,var(--bg) 55%) fixed;
@@ -115,12 +114,9 @@
   .pgbtn:disabled{opacity:.4;cursor:default}
   .pgnum{font-size:12px;color:var(--dim)}
   tr.toprow{cursor:pointer}tr.toprow:hover{background:var(--zb)}
-</head>
-
-@media (prefers-color-scheme: light),[data-theme=light],:root.light,:root:not([data-theme=dark]){--bg:#f5f7fa;--bg2:#edf0f3;--card:#ffffff;--fg:#14161a;--dim:#5A6878;--mut:#5F6C7C;--line:#d7dce2;--ink:#222a34;}
-.card{background:var(--card);color:var(--fg);box-shadow:none;}
-.pill,.tb,.fh,.pgbtn,.anom{background:var(--bg2);color:var(--fg);}
-:root{--bg:#f5f7fa;--bg2:#edf0f3;--card:#ffffff;--fg:#14161a;--dim:#5A6878;--mut:#5F6C7C;--line:#d7dce2;--ink:#222a34;}[data-theme=dark]{--bg:#161c26;--bg2:#1e2530;--card:#1c2430;--fg:#e6ebf1;--dim:#9aa7b4;--mut:#8f9ba7;--line:#26303d;--ink:#c8d2dc;}</style>
+  .card{background:var(--card);color:var(--fg);box-shadow:none;}
+  .pill,.tb,.fh,.pgbtn,.anom{background:var(--bg2);color:var(--fg);}
+</style>
   <script type="module" src="loader.js"></script>
 </head>
 <body>
