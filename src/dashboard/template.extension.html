@@ -1,8 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<script type="module" src="loader.js"></script>
-
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -121,8 +119,8 @@
 @media (prefers-color-scheme: light),[data-theme=light],:root.light,:root:not([data-theme=dark]){--bg:#f5f7fa;--bg2:#edf0f3;--card:#ffffff;--fg:#14161a;--dim:#5A6878;--mut:#5F6C7C;--line:#d7dce2;--ink:#222a34;}
 .card{background:var(--card);color:var(--fg);box-shadow:none;}
 .pill,.tb,.fh,.pgbtn,.anom{background:var(--bg2);color:var(--fg);}
-:root{--bg:#f5f7fa;--bg2:#edf0f3;--card:#ffffff;--fg:#14161a;--dim:#5A6878;--mut:#5F6C7C;--line:#d7dce2;--ink:#222a34;}[data-theme=dark]{--bg:#161c26;--bg2:#1e2530;--card:#1c2430;--fg:#e6ebf1;--dim:#9aa7b4;--mut:#8f9ba7;--line:#26303d;--ink:#c8d2dc;}
-body:not(.dark) .card{background:#ffffff !important;color:#14161a !important;}body:not(.dark) .pill,body:not(.dark) .tb{background:#edf0f3 !important;color:#14161a !important;}</style>
+:root{--bg:#f5f7fa;--bg2:#edf0f3;--card:#ffffff;--fg:#14161a;--dim:#5A6878;--mut:#5F6C7C;--line:#d7dce2;--ink:#222a34;}[data-theme=dark]{--bg:#161c26;--bg2:#1e2530;--card:#1c2430;--fg:#e6ebf1;--dim:#9aa7b4;--mut:#8f9ba7;--line:#26303d;--ink:#c8d2dc;}</style>
+  <script type="module" src="loader.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -241,10 +239,7 @@ body:not(.dark) .card{background:#ffffff !important;color:#14161a !important;}bo
   </div>
 
   <div class="foot" id="foot"></div>
-</div>
-
-
-
+<</script>
   <div id="toasts" style="position:fixed;right:18px;bottom:18px;z-index:100;display:flex;flex-direction:column;gap:8px"></div>
 <script src="main.js"></script>
 </body>

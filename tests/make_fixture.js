@@ -10,7 +10,7 @@ const receipt = {
   nameTc: "Пятёрочка",
   title: "Покупка в Пятёрочке",
   storeId: "38AW",
-  storeAddress: "г. Всеволожск, Дорога Жизни, 46",
+  storeAddress: "г. Уфа г. Дорога Жизни, 46",
   amountRegular: "512.40",
   amountPromo: "489.90",
   checkNum: "231",
