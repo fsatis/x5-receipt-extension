@@ -102,6 +102,12 @@
   .navlink:hover{color:var(--fg);background:var(--line2)}
   .navlink.on{color:var(--acc);background:rgba(94,234,212,.12);border-color:rgba(94,234,212,.35)}
   h2{scroll-margin-top:56px}
+  .toast{display:flex;align-items:center;gap:9px;background:var(--card);border:1px solid var(--line);
+         border-left:3px solid var(--ok);border-radius:10px;padding:11px 15px;font-size:12.5px;font-weight:600;
+         color:var(--fg);box-shadow:0 8px 24px rgba(0,0,0,.3);animation:toastIn .3s both;max-width:320px}
+  @keyframes toastIn{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
+  .toast.out{opacity:0;transition:opacity .3s}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .scroll{max-height:560px;overflow:auto;margin:0 -6px}
   .scroll table{border-collapse:separate;border-spacing:0}
   .scroll thead th{z-index:1}
@@ -234,6 +240,7 @@
 </div>
 
 
+  <div id="toasts" style="position:fixed;right:18px;bottom:18px;z-index:100;display:flex;flex-direction:column;gap:8px"></div>
 <script src="main.js"></script>
 </body>
 </html>

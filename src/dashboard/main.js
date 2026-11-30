@@ -6,6 +6,7 @@ if (!DATA || !DATA.receipts) { const c = document.getElementById('cnt'); if (c) 
 
 
 
+
 const C = {acc:'#5eead4', acc2:'#60a5fa', warn:'#fbbf24', bad:'#f87171', ok:'#34d399', vio:'#a78bfa',
            pal: ['#56b4e9','#e69f00','#009e73','#f0e442','#0072b2','#d55e00','#cc79a7','#2dd4bf','#a78bfa','#f87171','#fbbf24','#34d399','#60a5fa','#fb923c','#22d3ee','#e879f9','#94a3b8']};
 const money = v => (v>=1000 ? Math.round(v).toLocaleString('ru-RU') : v.toFixed(2).replace('.',',')) + ' ₽';
@@ -125,8 +126,8 @@ function monthChart(rs){
     const v=agg[k].sum, h=ih*(v/max), x=P.l+gap*i+(gap-bw)/2, y=P.t+ih-h;
     // неполный месяц: первый (период начался в его середине) или последний (сегодня внутри него)
     const partial = k===DATA.period.from.slice(0,7) || k===DATA.period.to.slice(0,7);
-    const r = el('rect',{x,y,width:bw,height:Math.max(h,1),rx:3,fill:'var(--acc)',class:'bar',
-      opacity: partial? .45: 1});
+    const r = el('rect',{x,y,width:bw,height:Math.max(h,1),rx:3,
+      fill: partial? 'url(#hatch)':'var(--acc)', class:'bar'});
     const tt = el('title'); tt.textContent = `${k}: ${money0(v)} · ${agg[k].n} ${plural(agg[k].n,['чек','чека','чеков'])}${partial?' · НЕПОЛНЫЙ месяц':''}`; r.appendChild(tt);
     svg.appendChild(r);
     if (v>0){
@@ -138,8 +139,13 @@ function monthChart(rs){
     tl.textContent = MON[+mm-1]+' '+yy.slice(2)+(partial?'*':''); svg.appendChild(tl);
   });
   if (keys.some(k=>k===DATA.period.from.slice(0,7)||k===DATA.period.to.slice(0,7))){
+    const defs=el('defs');
+    const pat=el('pattern',{id:'hatch',width:6,height:6,patternTransform:'rotate(45)',patternUnits:'userSpaceOnUse'});
+    pat.appendChild(el('rect',{width:6,height:6,fill:'#155e63'}));
+    pat.appendChild(el('rect',{width:2.4,height:6,fill:'#2dd4bf',opacity:.55}));
+    defs.appendChild(pat); svg.insertBefore(defs, svg.firstChild);
     const fn=el('text',{x:P.l,y:H-2,class:'tick',fill:'var(--dim)'});
-    fn.textContent = '* неполный месяц (период начинается/заканчивается в его середине)'; svg.appendChild(fn);
+    fn.textContent = '* неполный месяц (штриховка) — период начинается или заканчивается в его середине'; svg.appendChild(fn);
   }
   host.appendChild(svg);
 }
@@ -449,6 +455,12 @@ function csvExport(){
   a.download = `x5-receipts_${DATA.period.from}_${DATA.period.to}.csv`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href), 10000);
+  // подтверждение действия: юзер видит, что выгрузка прошла и сколько строк попало
+  const box=document.getElementById('toasts'); if(!box) return;
+  const t=document.createElement('div'); t.className='toast';
+  t.textContent=`Экспортировано ${rs.length} ${plural(rs.length,['чек','чека','чеков'])} с учётом фильтров`;
+  box.appendChild(t);
+  setTimeout(()=>{t.classList.add('out'); setTimeout(()=>t.remove(),350);},2600);
 }
 
 /* ---------- сортировка таблицы чеков ---------- */
