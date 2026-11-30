@@ -31,7 +31,9 @@ function buildSeries(recs, minPoints = 2, limit = 60) {
       if (!i.unitPrice || i.unitPrice <= 0) continue;
       if (!by.has(i.normName)) by.set(i.normName, []);
       by.get(i.normName).push({ d: r.receiptDate, p: Math.round(i.unitPrice * 100) / 100,
-                                q: i.qty, name: i.name, c: i.category });
+                                q: i.qty, name: i.name, c: i.category,
+                                promo: !!(i.priceRegular && i.unitPrice < i.priceRegular - 0.001),
+                                pts: (r.pointsPaid || 0) > 0 });
     }
   }
   const series = [];

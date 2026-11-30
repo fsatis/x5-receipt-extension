@@ -5,6 +5,7 @@ if (!DATA || !DATA.receipts) { const c = document.getElementById('cnt'); if (c) 
 
 
 
+
 const C = {acc:'#5eead4', acc2:'#60a5fa', warn:'#fbbf24', bad:'#f87171', ok:'#34d399', vio:'#a78bfa',
            pal: ['#56b4e9','#e69f00','#009e73','#f0e442','#0072b2','#d55e00','#cc79a7','#2dd4bf','#a78bfa','#f87171','#fbbf24','#34d399','#60a5fa','#fb923c','#22d3ee','#e879f9','#94a3b8']};
 const money = v => (v>=1000 ? Math.round(v).toLocaleString('ru-RU') : v.toFixed(2).replace('.',',')) + ' ₽';
@@ -21,7 +22,7 @@ const el = (t, a={}) => { const n = document.createElementNS(NS, t); for (const 
 // экранирование строк из чеков: названия товаров/адреса приходят из ответа X5
 // и не должны попадать в innerHTML сырыми (OWASP: инъекция в DOM расширения)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const state = {q:'', month:'all', cat:'all', open:new Set(), item:null, sort:{key:'d', dir:1}};
+const state = {q:'', month:'all', cat:'all', open:new Set(), item:null, sort:{key:'d', dir:1}, infDir:-1};
 
 /* ---------- тема ---------- */
 function applyTheme(t){
@@ -281,8 +282,10 @@ function priceChart(){
   }
   svg.appendChild(el('path',{d:'M'+ps.map((p,i)=>`${X(i)} ${Y(p.p)}`).join(' L'),fill:'none',stroke:'var(--acc)','stroke-width':2}));
   ps.forEach((p,i)=>{
-    const c=el('circle',{cx:X(i),cy:Y(p.p),r:3.4,fill:'var(--card)',stroke:'var(--acc)','stroke-width':2});
-    const tt=el('title'); tt.textContent=`${p.d}: ${p.p.toFixed(2)} ₽ × ${p.q}`; c.appendChild(tt); svg.appendChild(c);
+    // цветная маркировка: обычная / по акции / чек с оплатой баллами
+    const col = p.promo ? 'var(--warn)' : p.pts ? 'var(--vio)' : 'var(--acc)';
+    const c=el('circle',{cx:X(i),cy:Y(p.p),r:3.6,fill:col,stroke:'var(--card)','stroke-width':1.6});
+    const tt=el('title'); tt.textContent=`${p.d}: ${p.p.toFixed(2)} ₽ × ${p.q}${p.promo?' · по акции':''}${p.pts?' · чек с баллами':''}`; c.appendChild(tt); svg.appendChild(c);
   });
   const stepLbl = Math.max(1, Math.ceil(ps.length/6));
   ps.forEach((p,i)=>{ if(i%stepLbl===0||i===ps.length-1){const t=el('text',{x:X(i),y:H-7,class:'tick','text-anchor':'middle'});
@@ -308,7 +311,7 @@ function infl(rs){
     if(!pa||!pb) return;
     diffs.push({name:a.n, from:a.d, to:b.d, pa, pb, pct:(pb/pa-1)*100, q:v.length});
   });
-  diffs.sort((a,b)=>b.pct-a.pct);
+  diffs.sort((a,b)=>(b.pct-a.pct)*state.infDir);
   const inflated=diffs.filter(d=>d.pct>2), defl=diffs.filter(d=>d.pct<-2);
   const avg=diffs.length? med(diffs.map(d=>d.pct)) : 0;
   host.innerHTML = `
@@ -321,13 +324,15 @@ function infl(rs){
         <div class="v" style="font-size:20px;color:#34d399">${defl.length}</div></div></div>
     </div>
     <div class="scroll" style="max-height:230px"><table><thead><tr>
-      <th>Товар</th><th>Период</th><th class="num">Было</th><th class="num">Стало</th><th class="num">Δ</th></tr></thead><tbody>
+      <th>Товар</th><th>Период</th><th class="num">Было</th><th class="num">Стало</th>
+      <th class="num" id="inflSort" style="cursor:pointer" title="сортировать по изменению">Δ ${state.infDir===1?'▲':'▼'}</th></tr></thead><tbody>
       ${diffs.slice(0,14).map(d=>`<tr title="сравнение первой и последней покупки · покупок: ${d.q}"><td style="font-size:12px">${esc(d.name)}<span class="cat-tag">${d.q}×</span></td>
         <td style="font-size:11px;color:#8b99ad;white-space:nowrap">${ruDate(d.from)} → ${ruDate(d.to)}</td>
         <td class="num" style="color:#8b99ad">${num(d.pa,2)}</td>
         <td class="num">${num(d.pb,2)}</td>
         <td class="num" style="color:${d.pct>0?'#f87171':'#34d399'}">${d.pct>0?'+':''}${num(d.pct,0)}%</td></tr>`).join('')}
       </tbody></table></div>`;
+  document.getElementById('inflSort').onclick = () => { state.infDir *= -1; infl(filtered()); };
 }
 
 /* ---------- аномалии ---------- */
@@ -539,3 +544,18 @@ function boot(){
   priceChart(); anoms(); render();
 }
 boot();
+
+
+/* ---------- nav scroll-spy ---------- */
+(function(){
+  const links = [...document.querySelectorAll('#dashnav .navlink')];
+  const targets = links.map(a=>document.querySelector(a.getAttribute('href'))).filter(Boolean);
+  if (!targets.length) return;
+  const spy = new IntersectionObserver(es => {
+    es.forEach(e => {
+      if (e.isIntersecting)
+        links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#'+e.target.id));
+    });
+  }, {rootMargin:'-40px 0px -70% 0px', threshold:0});
+  targets.forEach(t => spy.observe(t));
+})();

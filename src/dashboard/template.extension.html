@@ -98,6 +98,10 @@
   .af button{border:none;background:transparent;color:inherit;display:grid;place-items:center;width:17px;height:17px;
       border-radius:50%;cursor:pointer;font-size:11px;line-height:1}
   .af button:hover{background:rgba(94,234,212,.25)}
+  .navlink{color:var(--mut);text-decoration:none;font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:8px;border:1px solid transparent}
+  .navlink:hover{color:var(--fg);background:var(--line2)}
+  .navlink.on{color:var(--acc);background:rgba(94,234,212,.12);border-color:rgba(94,234,212,.35)}
+  h2{scroll-margin-top:56px}
 .scroll{max-height:560px;overflow:auto;margin:0 -6px}
   .scroll table{border-collapse:separate;border-spacing:0}
   .scroll thead th{z-index:1}
@@ -122,6 +126,15 @@
       <button id="themeBtn" class="pill" style="cursor:pointer" title="Сменить тему">☀︎ / ☾</button>
     </div>
   </header>
+  <nav id="dashnav" style="display:flex;gap:4px;flex-wrap:wrap;margin:-14px 0 18px;position:sticky;top:-8px;z-index:20;
+              background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line)">
+    <a href="#kpis" class="navlink">Обзор</a>
+    <a href="#sec-spend" class="navlink">Траты</a>
+    <a href="#sec-behave" class="navlink">Поведение</a>
+    <a href="#sec-prices" class="navlink">Цены</a>
+    <a href="#sec-insights" class="navlink">Наблюдения</a>
+    <a href="#sec-receipts" class="navlink">Чеки</a>
+  </nav>
 
   <div class="kpis" id="kpis"></div>
 
@@ -145,7 +158,7 @@
 
   <div class="grid g2" style="margin-bottom:14px">
     <div class="card">
-      <h2>Траты по месяцам</h2>
+      <h2 id="sec-spend">Траты по месяцам</h2>
       <div class="hint">сумма чеков за месяц, ₽</div>
       <div id="ch-month"></div>
     </div>
@@ -158,7 +171,7 @@
 
   <div class="grid g3" style="margin-bottom:14px">
     <div class="card">
-      <h2>Средний чек по месяцам</h2>
+      <h2 id="sec-behave">Средний чек по месяцам</h2>
       <div class="hint">₽ за один поход</div>
       <div id="ch-avg"></div>
     </div>
@@ -176,10 +189,15 @@
 
   <div class="grid g2b" style="margin-bottom:14px">
     <div class="card">
-      <h2>Динамика цены товара</h2>
+      <h2 id="sec-prices">Динамика цены товара</h2>
       <div class="hint">цена за единицу по датам закупок</div>
       <select id="itemSel" style="width:100%;margin-bottom:8px"></select>
       <div id="ch-price"></div>
+      <div class="hint" style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap">
+        <span>● <span style="color:var(--acc)">обычная цена</span></span>
+        <span>● <span style="color:var(--warn)">по акции</span></span>
+        <span>● <span style="color:var(--vio)">чек с оплатой баллами</span></span>
+      </div>
     </div>
     <div class="card">
       <h2>Инфляция по вашей корзине</h2>
@@ -190,7 +208,7 @@
 
   <div class="grid g2" style="margin-bottom:14px">
     <div class="card">
-      <h2>Аномалии и наблюдения</h2>
+      <h2 id="sec-insights">Аномалии и наблюдения</h2>
       <div class="hint">скачки цен, промо, дубли, подписки, поздние покупки</div>
       <div class="anom" id="anoms"></div>
     </div>
@@ -204,7 +222,7 @@
   </div>
 
   <div class="card">
-    <h2>Все чеки</h2>
+    <h2 id="sec-receipts">Все чеки</h2>
     <div class="hint">клик по строке — раскрыть позиции, клик по шапке — сортировка <span id="cnt"></span></div>
     <div class="scroll"><table id="recs"><thead><tr>
       <th data-key="d">Дата</th><th data-key="t">Время</th><th data-key="brand">Магазин</th><th>Точка</th>

@@ -98,6 +98,10 @@
   .af button{border:none;background:transparent;color:inherit;display:grid;place-items:center;width:17px;height:17px;
       border-radius:50%;cursor:pointer;font-size:11px;line-height:1}
   .af button:hover{background:rgba(94,234,212,.25)}
+  .navlink{color:var(--mut);text-decoration:none;font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:8px;border:1px solid transparent}
+  .navlink:hover{color:var(--fg);background:var(--line2)}
+  .navlink.on{color:var(--acc);background:rgba(94,234,212,.12);border-color:rgba(94,234,212,.35)}
+  h2{scroll-margin-top:56px}
 .scroll{max-height:560px;overflow:auto;margin:0 -6px}
   .scroll table{border-collapse:separate;border-spacing:0}
   .scroll thead th{z-index:1}
@@ -122,6 +126,15 @@
       <button id="themeBtn" class="pill" style="cursor:pointer" title="Сменить тему">☀︎ / ☾</button>
     </div>
   </header>
+  <nav id="dashnav" style="display:flex;gap:4px;flex-wrap:wrap;margin:-14px 0 18px;position:sticky;top:-8px;z-index:20;
+              background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line)">
+    <a href="#kpis" class="navlink">Обзор</a>
+    <a href="#sec-spend" class="navlink">Траты</a>
+    <a href="#sec-behave" class="navlink">Поведение</a>
+    <a href="#sec-prices" class="navlink">Цены</a>
+    <a href="#sec-insights" class="navlink">Наблюдения</a>
+    <a href="#sec-receipts" class="navlink">Чеки</a>
+  </nav>
 
   <div class="kpis" id="kpis"></div>
 
@@ -145,7 +158,7 @@
 
   <div class="grid g2" style="margin-bottom:14px">
     <div class="card">
-      <h2>Траты по месяцам</h2>
+      <h2 id="sec-spend">Траты по месяцам</h2>
       <div class="hint">сумма чеков за месяц, ₽</div>
       <div id="ch-month"></div>
     </div>
@@ -158,7 +171,7 @@
 
   <div class="grid g3" style="margin-bottom:14px">
     <div class="card">
-      <h2>Средний чек по месяцам</h2>
+      <h2 id="sec-behave">Средний чек по месяцам</h2>
       <div class="hint">₽ за один поход</div>
       <div id="ch-avg"></div>
     </div>
@@ -176,10 +189,15 @@
 
   <div class="grid g2b" style="margin-bottom:14px">
     <div class="card">
-      <h2>Динамика цены товара</h2>
+      <h2 id="sec-prices">Динамика цены товара</h2>
       <div class="hint">цена за единицу по датам закупок</div>
       <select id="itemSel" style="width:100%;margin-bottom:8px"></select>
       <div id="ch-price"></div>
+      <div class="hint" style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap">
+        <span>● <span style="color:var(--acc)">обычная цена</span></span>
+        <span>● <span style="color:var(--warn)">по акции</span></span>
+        <span>● <span style="color:var(--vio)">чек с оплатой баллами</span></span>
+      </div>
     </div>
     <div class="card">
       <h2>Инфляция по вашей корзине</h2>
@@ -190,7 +208,7 @@
 
   <div class="grid g2" style="margin-bottom:14px">
     <div class="card">
-      <h2>Аномалии и наблюдения</h2>
+      <h2 id="sec-insights">Аномалии и наблюдения</h2>
       <div class="hint">скачки цен, промо, дубли, подписки, поздние покупки</div>
       <div class="anom" id="anoms"></div>
     </div>
@@ -204,7 +222,7 @@
   </div>
 
   <div class="card">
-    <h2>Все чеки</h2>
+    <h2 id="sec-receipts">Все чеки</h2>
     <div class="hint">клик по строке — раскрыть позиции, клик по шапке — сортировка <span id="cnt"></span></div>
     <div class="scroll"><table id="recs"><thead><tr>
       <th data-key="d">Дата</th><th data-key="t">Время</th><th data-key="brand">Магазин</th><th>Точка</th>
@@ -217,6 +235,7 @@
 
 <script>
 const DATA = __DATA__;
+
 
 
 
@@ -236,7 +255,7 @@ const el = (t, a={}) => { const n = document.createElementNS(NS, t); for (const 
 // экранирование строк из чеков: названия товаров/адреса приходят из ответа X5
 // и не должны попадать в innerHTML сырыми (OWASP: инъекция в DOM расширения)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const state = {q:'', month:'all', cat:'all', open:new Set(), item:null, sort:{key:'d', dir:1}};
+const state = {q:'', month:'all', cat:'all', open:new Set(), item:null, sort:{key:'d', dir:1}, infDir:-1};
 
 /* ---------- тема ---------- */
 function applyTheme(t){
@@ -496,8 +515,10 @@ function priceChart(){
   }
   svg.appendChild(el('path',{d:'M'+ps.map((p,i)=>`${X(i)} ${Y(p.p)}`).join(' L'),fill:'none',stroke:'var(--acc)','stroke-width':2}));
   ps.forEach((p,i)=>{
-    const c=el('circle',{cx:X(i),cy:Y(p.p),r:3.4,fill:'var(--card)',stroke:'var(--acc)','stroke-width':2});
-    const tt=el('title'); tt.textContent=`${p.d}: ${p.p.toFixed(2)} ₽ × ${p.q}`; c.appendChild(tt); svg.appendChild(c);
+    // цветная маркировка: обычная / по акции / чек с оплатой баллами
+    const col = p.promo ? 'var(--warn)' : p.pts ? 'var(--vio)' : 'var(--acc)';
+    const c=el('circle',{cx:X(i),cy:Y(p.p),r:3.6,fill:col,stroke:'var(--card)','stroke-width':1.6});
+    const tt=el('title'); tt.textContent=`${p.d}: ${p.p.toFixed(2)} ₽ × ${p.q}${p.promo?' · по акции':''}${p.pts?' · чек с баллами':''}`; c.appendChild(tt); svg.appendChild(c);
   });
   const stepLbl = Math.max(1, Math.ceil(ps.length/6));
   ps.forEach((p,i)=>{ if(i%stepLbl===0||i===ps.length-1){const t=el('text',{x:X(i),y:H-7,class:'tick','text-anchor':'middle'});
@@ -523,7 +544,7 @@ function infl(rs){
     if(!pa||!pb) return;
     diffs.push({name:a.n, from:a.d, to:b.d, pa, pb, pct:(pb/pa-1)*100, q:v.length});
   });
-  diffs.sort((a,b)=>b.pct-a.pct);
+  diffs.sort((a,b)=>(b.pct-a.pct)*state.infDir);
   const inflated=diffs.filter(d=>d.pct>2), defl=diffs.filter(d=>d.pct<-2);
   const avg=diffs.length? med(diffs.map(d=>d.pct)) : 0;
   host.innerHTML = `
@@ -536,13 +557,15 @@ function infl(rs){
         <div class="v" style="font-size:20px;color:#34d399">${defl.length}</div></div></div>
     </div>
     <div class="scroll" style="max-height:230px"><table><thead><tr>
-      <th>Товар</th><th>Период</th><th class="num">Было</th><th class="num">Стало</th><th class="num">Δ</th></tr></thead><tbody>
+      <th>Товар</th><th>Период</th><th class="num">Было</th><th class="num">Стало</th>
+      <th class="num" id="inflSort" style="cursor:pointer" title="сортировать по изменению">Δ ${state.infDir===1?'▲':'▼'}</th></tr></thead><tbody>
       ${diffs.slice(0,14).map(d=>`<tr title="сравнение первой и последней покупки · покупок: ${d.q}"><td style="font-size:12px">${esc(d.name)}<span class="cat-tag">${d.q}×</span></td>
         <td style="font-size:11px;color:#8b99ad;white-space:nowrap">${ruDate(d.from)} → ${ruDate(d.to)}</td>
         <td class="num" style="color:#8b99ad">${num(d.pa,2)}</td>
         <td class="num">${num(d.pb,2)}</td>
         <td class="num" style="color:${d.pct>0?'#f87171':'#34d399'}">${d.pct>0?'+':''}${num(d.pct,0)}%</td></tr>`).join('')}
       </tbody></table></div>`;
+  document.getElementById('inflSort').onclick = () => { state.infDir *= -1; infl(filtered()); };
 }
 
 /* ---------- аномалии ---------- */
@@ -754,6 +777,21 @@ function boot(){
   priceChart(); anoms(); render();
 }
 boot();
+
+
+/* ---------- nav scroll-spy ---------- */
+(function(){
+  const links = [...document.querySelectorAll('#dashnav .navlink')];
+  const targets = links.map(a=>document.querySelector(a.getAttribute('href'))).filter(Boolean);
+  if (!targets.length) return;
+  const spy = new IntersectionObserver(es => {
+    es.forEach(e => {
+      if (e.isIntersecting)
+        links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#'+e.target.id));
+    });
+  }, {rootMargin:'-40px 0px -70% 0px', threshold:0});
+  targets.forEach(t => spy.observe(t));
+})();
 </script>
 </body>
 </html>
