@@ -1,5 +1,9 @@
 
-const DATA = globalThis.__X5_DATA__;
+let __X5DATA = globalThis.__X5_DATA__ || window.__X5_INLINE_DATA__ || null;
+let __X5BOOTED = 0;
+const __X5T = setInterval(() => { const d = globalThis.__X5_DATA__ || window.__X5_INLINE_DATA__; if (d && d.receipts && d.receipts.length && (!__X5DATA || !__X5DATA.receipts)) { __X5DATA = d; if (!__X5BOOTED) { __X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); const c = document.getElementById('cnt'); if (c) c.textContent = '— ошибка отрисовки: ' + e.message; } } } }, 120);
+setTimeout(() => clearInterval(__X5T), 8000);
+const DATA = __X5DATA;
 if (!DATA || !DATA.receipts) { const c = document.getElementById('cnt'); if (c) c.textContent = '— данные не переданы, обновите через popup'; }
 
 
@@ -562,7 +566,7 @@ function boot(){
   paintSort();
   priceChart(); anoms(); render();
 }
-boot();
+__X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); const c = document.getElementById('cnt'); if (c) c.textContent = '— ошибка отрисовки: ' + e.message; }
 
 
 /* ---------- nav scroll-spy ---------- */
