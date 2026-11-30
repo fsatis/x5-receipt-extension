@@ -118,6 +118,10 @@
   .pgnum{font-size:12px;color:var(--dim)}
   tr.toprow{cursor:pointer}tr.toprow:hover{background:var(--zb)}
 </head>
+
+@media (prefers-color-scheme: light),[data-theme=light],:root.light,:root:not([data-theme=dark]){--bg:#f5f7fa;--bg2:#edf0f3;--card:#ffffff;--fg:#14161a;--dim:#5A6878;--mut:#5F6C7C;--line:#d7dce2;--ink:#222a34;}
+.card{background:var(--card);color:var(--fg);box-shadow:none;}
+.pill,.tb,.fh,.pgbtn,.anom{background:var(--bg2);color:var(--fg);}
 </style>
 </head>
 <body>
