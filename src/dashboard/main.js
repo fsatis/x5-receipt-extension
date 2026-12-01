@@ -3,9 +3,8 @@ let __X5DATA = globalThis.__X5_DATA__ || window.__X5_INLINE_DATA__ || null;
 let __X5BOOTED = 0;
 const __X5T = setInterval(() => { const d = globalThis.__X5_DATA__ || window.__X5_INLINE_DATA__; if (d && d.receipts && d.receipts.length && (!__X5DATA || !__X5DATA.receipts)) { __X5DATA = d; if (!__X5BOOTED) { __X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); const c = document.getElementById('cnt'); if (c) c.textContent = '— ошибка отрисовки дашборда: ' + e.message; } } } }, 120);
 setTimeout(() => clearInterval(__X5T), 8000);
-(function(){ const d = document.documentElement; d.style.setProperty('--card','#ffffff'); d.style.setProperty('--bg','#f5f7fa'); d.style.setProperty('--bg2','#edf0f3'); d.style.setProperty('--fg','#14161a'); d.style.setProperty('--dim','#5A6878'); d.style.setProperty('--mut','#5F6C7C'); })();
 const DATA = __X5DATA;
-if (!DATA || !DATA.receipts) { const c = document.getElementById('cnt'); if (c) c.textContent = '— данные не загружены, обновите через меню расширения'; }
+if (!DATA || !DATA.receipts) { const c = document.getElementById('cnt'); if (c) c.textContent = '— данные не загружены, обновите через меню расширения'; if (document.body) document.body.classList.add('data-missing'); }
 
 
 
@@ -124,7 +123,11 @@ function monthChart(rs){
   DATA.months.forEach(m=>agg[m]={sum:0,n:0});
   rs.forEach(r=>{ if(!agg[r.m]) agg[r.m]={sum:0,n:0}; agg[r.m].sum+=r.total; agg[r.m].n++; });
   const keys = Object.keys(agg).sort();
-  const W=560,H=230,P={l:44,r:8,t:12,b:26};
+  const W=560;
+  // при неполных месяцах график выше: сноска «* неполный месяц» рисуется ниже
+  // подписей оси и не наезжает на них
+  const H = keys.some(k=>k===DATA.period.from.slice(0,7)||k===DATA.period.to.slice(0,7)) ? 246 : 230;
+  const P={l:44,r:8,t:12,b:26};
   const max = Math.max(...keys.map(k=>agg[k].sum),1)*1.12;
   const svg = el('svg',{viewBox:`0 0 ${W} ${H}`});
   const iw = W-P.l-P.r, ih = H-P.t-P.b;
@@ -153,10 +156,10 @@ function monthChart(rs){
   if (keys.some(k=>k===DATA.period.from.slice(0,7)||k===DATA.period.to.slice(0,7))){
     const defs=el('defs');
     const pat=el('pattern',{id:'hatch',width:6,height:6,patternTransform:'rotate(45)',patternUnits:'userSpaceOnUse'});
-    pat.appendChild(el('rect',{width:6,height:6,fill:'rgba(45,212,191,.14)'}));
-    pat.appendChild(el('rect',{width:2.4,height:6,fill:'rgba(45,212,191,.55)'}));
+    pat.appendChild(el('rect',{width:6,height:6,fill:'rgba(227,6,19,.14)'}));
+    pat.appendChild(el('rect',{width:2.4,height:6,fill:'rgba(227,6,19,.55)'}));
     defs.appendChild(pat); svg.insertBefore(defs, svg.firstChild);
-    const fn=el('text',{x:P.l,y:H-2,class:'tick',fill:'var(--dim)'});
+    const fn=el('text',{x:P.l,y:H-3,class:'tick',fill:'var(--dim)'});
     fn.textContent = '* неполный месяц (штриховка) — период начинается или заканчивается в середине месяца'; svg.appendChild(fn);
   }
   host.appendChild(svg);
@@ -212,7 +215,6 @@ function catChart(rs, receiptTotal){
   });
   host.appendChild(lg);
 }
-
 /* ---------- средний чек линией ---------- */
 function avgChart(rs){
   const host=document.getElementById('ch-avg'); host.innerHTML='';
@@ -228,10 +230,10 @@ function avgChart(rs){
     const t=el('text',{x:P.l-6,y:y+3.5,class:'tick','text-anchor':'end'}); t.textContent=num(nt*f); svg.appendChild(t);});
   const pts=vals.map((v,i)=>[P.l+ (keys.length>1? iw*i/(keys.length-1):iw/2), P.t+ih-ih*(v/max)]);
   if (pts.length>1){
-    svg.appendChild(el('path',{d:'M'+pts.map(p=>p.join(' ')).join(' L'),fill:'none',stroke:C.pal[0],'stroke-width':2,'stroke-linejoin':'round'}));
+    svg.appendChild(el('path',{d:'M'+pts.map(p=>p.join(' ')).join(' L'),fill:'none',stroke:'var(--acc)','stroke-width':2,'stroke-linejoin':'round'}));
   }
   pts.forEach((p,i)=>{
-    const c=el('circle',{cx:p[0],cy:p[1],r:3.2,fill:'var(--card)',stroke:C.pal[0],'stroke-width':2});
+    const c=el('circle',{cx:p[0],cy:p[1],r:3.2,fill:'var(--card)',stroke:'var(--acc)','stroke-width':2});
     const tt=el('title'); tt.textContent=`${keys[i]}: ${money0(vals[i])}`; c.appendChild(tt); svg.appendChild(c);
   });
   keys.forEach((k,i)=>{ if(i%2||keys.length<7){const [yy,mm]=k.split('-');
@@ -270,7 +272,7 @@ function hoursChart(rs){
   c.forEach((v,i)=>{
     const h=ih*(v/max);
     const r=el('rect',{x:P.l+iw*i/24+(iw/24-bw)/2,y:P.t+ih-h,width:bw,height:Math.max(h,1),rx:2,
-      fill: v? C.acc:'var(--accent-dim)',class:'bar'});
+      fill: v? 'var(--acc)':'var(--accent-dim)',class:'bar'});
     const tt=el('title'); tt.textContent=`${String(i).padStart(2,'0')}:00 — ${v} ${plural(v,['чек','чека','чеков'])}`; r.appendChild(tt); svg.appendChild(r);
     if(i%6===0){const t=el('text',{x:P.l+iw*i/24+iw/48,y:H-6,class:'tick','text-anchor':'middle'}); t.textContent=i+':00'; svg.appendChild(t);}
   });
@@ -347,11 +349,11 @@ function infl(rs){
   host.innerHTML = `
     <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px">
       <div><div class="kpi" style="padding:10px 14px"><div class="l">Медианное изменение</div>
-        <div class="v" style="font-size:20px;color:${avg>0?C.bad:C.ok}">${avg>0?'+':''}${num(avg,1)}%</div></div></div>
+        <div class="v" style="font-size:20px;color:var(--${avg>0?'bad':'ok'})">${avg>0?'+':''}${num(avg,1)}%</div></div></div>
       <div><div class="kpi" style="padding:10px 14px"><div class="l">Подорожали</div>
         <div class="v" style="font-size:20px">${inflated.length}<span style="font-size:12px;color:var(--mut)"> / ${diffs.length}</span></div></div></div>
       <div><div class="kpi" style="padding:10px 14px"><div class="l">Подешевели</div>
-        <div class="v" style="font-size:20px;color:${C.ok}">${defl.length}</div></div></div>
+        <div class="v" style="font-size:20px;color:var(--ok)">${defl.length}</div></div></div>
     </div>
     <div class="scroll" style="max-height:230px"><table><thead><tr>
       <th>Товар</th><th>Период</th><th class="num">Было</th><th class="num">Стало</th>
@@ -360,14 +362,13 @@ function infl(rs){
         <td style="font-size:11px;color:var(--mut);white-space:nowrap">${ruDate(d.from)} → ${ruDate(d.to)}</td>
         <td class="num" style="color:var(--mut)">${num(d.pa,2)}</td>
         <td class="num">${num(d.pb,2)}</td>
-        <td class="num" style="color:${d.pct>0?C.bad:C.ok}">${d.pct>0?'+':''}${num(d.pct,0)}%</td></tr>`).join('')
+        <td class="num" style="color:var(--${d.pct>0?'bad':'ok'})">${d.pct>0?'+':''}${num(d.pct,0)}%</td></tr>`).join('')
         // пустая выборка (например, после фильтра по категории без повторных покупок):
         // пустая таблица без объяснения выглядит как сломанный блок
         : '<tr><td colspan="5" class="muted">Нет товаров с повторными покупками по заданному фильтру — сравнивать нечего</td></tr>'}
       </tbody></table></div>`;
   document.getElementById('inflSort').onclick = () => { state.infDir *= -1; infl(filtered()); };
 }
-
 /* ---------- аномалии ---------- */
 // inline SVG (Lucide-стиль) вместо эмодзи: шрифты эмодзи пляшут по ОС
 const AICONS = {
@@ -439,7 +440,7 @@ function receiptsTable(rs){
       <td>${esc(r.brand)}</td>
       <td class="muted" title="${esc(r.place||'')}" style="font-size:11.5px;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(shortPlace(r.place)||r.place||'')}</td>
       <td class="num">${r.items.length}</td>
-      <td class="num"><b>${num(r.total,2)}</b>${r.disc>0?`<div style="font-size:10.5px;color:${C.ok}" title="скидка по акциям">−${num(r.disc,2)}</div>`:''}</td></tr>`;
+      <td class="num"><b>${num(r.total,2)}</b>${r.disc>0?`<div style="font-size:10.5px;color:var(--ok)" title="скидка по акциям">−${num(r.disc,2)}</div>`:''}</td></tr>`;
     if(!open) return head;
     const rows = r.items.map(i=>`<div class="item">
         <span class="nm">${esc(i.n)}<span class="cat-tag">${esc(i.c)}</span></span>
@@ -541,6 +542,7 @@ function render(){
 }
 function boot(){
   if (!DATA || !DATA.receipts || !DATA.period) return; // данные ещё не доехали — setInterval повторит boot()
+  document.body.classList.add('ready'); // скелетон загрузки скрыть, контент показать
   document.getElementById('subtitle').textContent =
     `Период ${ruDate(DATA.period.from)} — ${ruDate(DATA.period.to)} · источник: история покупок X5 Клуб`;
   document.getElementById('src').textContent = DATA.source;
@@ -570,7 +572,7 @@ function boot(){
   cSel.parentNode.insertBefore(chips, cSel.nextSibling);
   const paint=()=>chips.querySelectorAll('.chip').forEach(b=>{
     const active = (b.dataset.days==='' && !state.days) || (b.dataset.days!=='' && state.days===+b.dataset.days);
-    b.style.background = active ? C.acc : ''; b.style.color = active ? '#06251f' : '';});
+    b.style.background = active ? 'var(--acc)' : ''; b.style.color = active ? '#fff' : '';});
   chips.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
     state.days = b.dataset.days==='' ? null : +b.dataset.days; paint(); render();});
   paint();
