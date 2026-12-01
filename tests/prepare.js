@@ -12,33 +12,48 @@ import { fileURLToPath } from "url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const tplPath = join(root, "src/dashboard/template.html");
 const mainPath = join(root, "src/dashboard/main.js");
-let tpl = readFileSync(tplPath, "utf8");
+const tpl = readFileSync(tplPath, "utf8");
 const ph = "const DATA = __DATA__;";
-const guardMark = "обновите через popup";
 
+// Строка-маркер конца заголовка main.js: всё до неё — мост загрузчика (interval
+// ожидания __X5_DATA__, тема, константа DATA), всё после — тело шаблона.
+const guardMark = "обновите через меню расширения";
+
+// Заголовок берём из живого main.js, а не из захардкоженной копии: копия уже
+// разъезжалась с main.js (правки вручную меняли тексты) — запуск prepare.js молча
+// откатывал их, а --sync резал файл не по той строке и портил шаблон.
+function markerAt(main) {
+  const at = main.indexOf(guardMark);
+  if (at === -1)
+    throw new Error(`в main.js нет строки-маркера «${guardMark}» — обновите guardMark в prepare.js`);
+  return at;
+}
 function headerFromMain() {
   const main = readFileSync(mainPath, "utf8");
-  const ge = main.indexOf(guardMark) + guardMark.length;
-  return main.slice(0, main.indexOf("\n", ge) + 1);
+  const at = markerAt(main);
+  return main.slice(0, main.indexOf("\n", at + guardMark.length) + 1);
 }
 function tailFromMain() {
   const main = readFileSync(mainPath, "utf8");
-  const ge = main.indexOf(guardMark) + guardMark.length;
-  return main.slice(main.indexOf("\n", ge) + 1).replace(/^\n+/, "");
+  const at = markerAt(main);
+  return main.slice(main.indexOf("\n", at + guardMark.length) + 1).replace(/^\n+/, "");
 }
-
-const HEADER = "(function(){\nlet __X5DATA = globalThis.__X5_DATA__ || window.__X5_INLINE_DATA__ || null;\nlet __X5BOOTED = 0;\nconst __X5T = setInterval(() => { const d = globalThis.__X5_DATA__ || window.__X5_INLINE_DATA__; if (d && d.receipts && d.receipts.length && (!__X5DATA || !__X5DATA.receipts)) { __X5DATA = d; if (!__X5BOOTED) { __X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); const c = document.getElementById('cnt'); if (c) c.textContent = '\u2014 \u043e\u0448\u0438\u0431\u043a\u0430 \u043e\u0442\u0440\u0438\u0441\u043e\u0432\u043a\u0438: ' + e.message; } } } }, 120);\nsetTimeout(() => clearInterval(__X5T), 8000);\n\nconst DATA = __X5DATA;\nif (!DATA || !DATA.receipts) { const c = document.getElementById('cnt'); if (c) c.textContent = '\u2014 \u0434\u0430\u043d\u043d\u044b\u0435 \u043d\u0435 \u043f\u0435\u0440\u0435\u0434\u0430\u043d\u044b, \u043e\u0431\u043d\u043e\u0432\u0438\u0442\u0435 \u0447\u0435\u0440\u0435\u0437 popup'; }\n";
 
 if (process.argv.includes("--sync")) {
   const main = readFileSync(mainPath, "utf8");
   if (!main.includes("const DATA = __X5DATA;")) throw new Error("в main.js нет строки const DATA = __X5DATA; — нечего синхронизировать");
-  const out = "<script>\n" + ph + "\n\n\n\n\n\n" + tailFromMain() + "</script>";
-  let tpl2 = readFileSync(tplPath, "utf8");
+  const tpl2 = readFileSync(tplPath, "utf8");
   const so = tpl2.indexOf("<script>");
+  // Пустые строки-заполнитель после плейсхолдера берём из текущего шаблона:
+  // захардкоженное число съедало часть заполнителя, и template.html после
+  // roundtrip приходил с фантомным whitespace-диффом (13 → 6 переводов строки).
+  const body2 = so === -1 ? "" : tpl2.slice(so + 8, tpl2.indexOf("</script>", so));
+  const filler = (body2.split(ph)[1] || "").match(/^\n+/);
+  const out = "<script>\n" + ph + (filler ? filler[0] : "\n\n\n\n\n\n") + tailFromMain() + "</script>";
   const sc = tpl2.indexOf("</script>", so) + "</script>".length;
-  tpl2 = tpl2.slice(0, so) + out + tpl2.slice(sc);
-  if (/<script>/.test(tpl2.slice(tpl2.indexOf("<script>") + 8))) throw new Error("в шаблоне больше одного inline-скрипта");
-  writeFileSync(tplPath, tpl2);
+  const tpl3 = tpl2.slice(0, so) + out + tpl2.slice(sc);
+  if (/<script>/.test(tpl3.slice(tpl3.indexOf("<script>") + 8))) throw new Error("в шаблоне больше одного inline-скрипта");
+  writeFileSync(tplPath, tpl3);
   console.log("template.html inline-скрипт синхронизирован из main.js");
   process.exit(0);
 }
@@ -50,13 +65,14 @@ const body = tpl.slice(start + 8, close);
 if (/<script>/.test(tpl.slice(close + 9))) throw new Error("в шаблоне больше одного inline-скрипта — расширить prepare.js");
 if (!body.includes(ph)) throw new Error("в template.html нет строки const DATA = __DATA__; — исходник не восстановлен (в нём лежат реальные данные?)");
 const rest = body.split(ph)[1].replace(/^\n+/, "");
-const mainOut = (typeof HEADER !== "undefined" ? HEADER : headerFromMain()) + "\n\n\n\n\n\n" + rest;
+const HEADER = headerFromMain();
+const mainOut = HEADER + "\n\n\n\n\n\n" + rest;
 if (mainOut.includes(ph)) throw new Error("main.js всё ещё содержит плейсхолдер — ошибка сборки");
 writeFileSync(mainPath, mainOut);
 
 let ext = tpl.slice(0, start) + tpl.slice(close + "</script>".length);
 if (!/<script[^>]*src="main.js"/.test(ext)) ext = ext.replace("</body>", '<script src="main.js"></script>\n</body>', 1);
 if (!/<script[^>]*src="loader.js"/.test(ext)) ext = ext.replace("</style>", '</style>\n  <script type="module" src="loader.js"></script>', 1);
-if (/<script>/.test(ext)) throw new Error("в template.extension.html остался inline-скрипта — расширить prepare.js");
+if (/<script>/.test(ext)) throw new Error("в template.extension.html остался inline-скрипт — расширить prepare.js");
 writeFileSync(join(root, "src/dashboard/template.extension.html"), ext);
 console.log("main.js и template.extension.html перегенерированы");
