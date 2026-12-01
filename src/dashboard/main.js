@@ -31,6 +31,7 @@ const plural = (n, f) => { const a=Math.abs(n)%100, b=a%10;
   return a>10&&a<20 ? f[2] : b>1&&b<5 ? f[1] : b===1 ? f[0] : f[2]; };
 const MON = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
 function niceNum(v, ceil) {
+const CAT_W = new Set(['Овощи, фрукты, грибы']);
   // красивый шаг/потолок для подписей оси: 1-2-5*10^n (ceil=true — округление вверх)
   if (!isFinite(v) || v <= 0) return 1;
   const mag = Math.pow(10, Math.floor(Math.log10(v)));

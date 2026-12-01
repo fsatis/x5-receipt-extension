@@ -1,6 +1,7 @@
 // Дашборд-страница расширения: собирает DATA из IndexedDB той же формы,
 // что build_dashboard.py, и подставляет в template.html (общий с ПК-проектом).
 import { loadAll } from "../logic/sync.js";
+import { category } from "../logic/normalize.js";
 import { getMeta } from "../logic/store.js";
 
 const MONTHS = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
@@ -112,7 +113,7 @@ function anomalies(recs, series) {
       text: "поздние походы в магазин: " + late.slice(0, 4).map((r) => `${r.receiptDate} ${r.receiptTime} (${money(r.total)})`).join(", ") });
 
   // 5) доля алкоголя/табака
-  for (const cat of ["Алкоголь", "Табак"]) {
+  for (const cat of ["Алкоголь", "Табак и никотин"]) {
     const s = its.filter((i) => i.category === cat).reduce((s, i) => s + (i.total || 0), 0);
     if (s / total > 0.15)
       out.push({ lvl: "warn", icon: cat === "Алкоголь" ? "🍺" : "🚬",
@@ -167,6 +168,9 @@ function anomalies(recs, series) {
 }
 
 function buildData(recs) {
+  // схема категорий могла смениться (LOGIC_VERSION) — пересчитываем i.category из названия,
+  // чтобы дашборд (пончики, dropdown, таблица) показывал текущие 23 категории, а не старые из БД
+  for (const r of recs) for (const i of r.items || []) i.category = category(i.name);
   const series = buildSeries(recs);
   const cats = [...new Set(recs.flatMap((r) => r.items.map((i) => i.category)))].sort();
   const sum = (fn) => Math.round(recs.reduce((s, r) => s + (fn(r) || 0), 0) * 100) / 100;
