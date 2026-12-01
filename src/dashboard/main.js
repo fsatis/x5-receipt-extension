@@ -30,6 +30,15 @@ const med = a => { if(!a.length) return 0; const b=[...a].sort((x,y)=>x-y); cons
 const plural = (n, f) => { const a=Math.abs(n)%100, b=a%10;
   return a>10&&a<20 ? f[2] : b>1&&b<5 ? f[1] : b===1 ? f[0] : f[2]; };
 const MON = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+function niceNum(v, ceil) {
+  // красивый шаг/потолок для подписей оси: 1-2-5*10^n (ceil=true — округление вверх)
+  if (!isFinite(v) || v <= 0) return 1;
+  const mag = Math.pow(10, Math.floor(Math.log10(v)));
+  const norm = v / mag;
+  const nice = ceil ? (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10)
+                    : (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10);
+  return nice * mag;
+}
 const NS = 'http://www.w3.org/2000/svg';
 const el = (t, a={}) => { const n = document.createElementNS(NS, t); for (const k in a) n.setAttribute(k, a[k]); return n; };
 // экранирование строк из чеков: названия товаров/адреса приходят из ответа X5
@@ -579,4 +588,5 @@ __X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); cons
   targets.forEach(t => spy.observe(t));
 })();
 })();
+
 
