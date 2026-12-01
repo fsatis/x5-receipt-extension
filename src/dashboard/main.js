@@ -523,6 +523,7 @@ function render(){
   infl(rs);
 }
 function boot(){
+  if (!DATA || !DATA.receipts || !DATA.period) return; // данные ещё не доехали — setInterval повторит boot()
   document.getElementById('subtitle').textContent =
     `Период ${ruDate(DATA.period.from)} — ${ruDate(DATA.period.to)} · источник: история покупок X5 Клуб`;
   document.getElementById('src').textContent = DATA.source;
@@ -588,5 +589,6 @@ __X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); cons
   targets.forEach(t => spy.observe(t));
 })();
 })();
+
 
 

@@ -746,6 +746,7 @@ function render(){
   infl(rs);
 }
 function boot(){
+  if (!DATA || !DATA.receipts || !DATA.period) return; // данные ещё не доехали — setInterval повторит boot()
   document.getElementById('subtitle').textContent =
     `Период ${ruDate(DATA.period.from)} — ${ruDate(DATA.period.to)} · источник: история покупок X5 Клуб`;
   document.getElementById('src').textContent = DATA.source;
@@ -815,6 +816,7 @@ __X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); cons
   <div id="toasts" style="position:fixed;right:18px;bottom:18px;z-index:100;display:flex;flex-direction:column;gap:8px"></div>
 </body>
 </html>
+
 
 
 
