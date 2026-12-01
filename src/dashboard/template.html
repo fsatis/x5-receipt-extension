@@ -1,28 +1,20 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Чеки и траты — дашборд</title>
+<title>Аналитика покупок X5 — дашборд</title>
   <style>
 
 :root{
-    --bg:#0d1014; --bg2:#131820; --card:#161c26; --line:#24303f; --line2:#1b2431;
-    --fg:#e8edf5; --mut:#8b99ad; --dim:#5d6b7d; --zb:rgba(255,255,255,.035);
-    --acc:#5eead4; --acc2:#60a5fa; --warn:#fbbf24; --bad:#f87171; --ok:#34d399; --vio:#a78bfa;
-    --accent-dim:rgba(94,234,212,.14); --surface2:var(--bg2);
+    --bg:#f1f4f7; --bg2:#e9eef2; --card:#ffffff; --line:#dbe3ea; --line2:#eef1f5;
+    --fg:#101826; --mut:#5F6C7C; --dim:#5A6878; --zb:rgba(16,24,38,.045);
+    --acc:#0d9488; --acc2:#2563eb; --warn:#b45309; --bad:#dc2626; --ok:#059669; --vio:#7c3aed;
+    --accent-dim:rgba(13,148,136,.12); --surface2:var(--bg2);
     --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
   }
-  html[data-theme="light"]{
-    --bg:#f5f7fa;--bg2:#edf0f3;--card:#ffffff;--fg:#14161a;--dim:#5A6878;--mut:#5F6C7C;--line:#d7dce2;--line2:#eef1f5;--zb:rgba(16,24,38,.045);
-    --acc:#0d9488;--acc2:#2563eb;--warn:#b45309;--bad:#dc2626;--ok:#059669;--vio:#7c3aed;
-    --accent-dim:rgba(13,148,136,.12);--surface2:var(--bg2);--ink:#222a34;
-  }
-  html[data-theme="light"] .card{box-shadow:0 2px 10px rgba(16,24,38,.06)}
   *{box-sizing:border-box}
-  [data-theme="light"] .card{background:var(--card)}
-[data-theme="dark"] .card{background:var(--kpi-bg,var(--card))}}
+  .card{box-shadow:0 2px 10px rgba(16,24,38,.06);background:var(--card)}
   body{margin:0;background:radial-gradient(1200px 700px at 15% -10%,var(--bg2) 0%,var(--bg) 55%) fixed;
        color:var(--fg);font:15px/1.5 -apple-system,"Segoe UI",Roboto,Inter,sans-serif;padding:28px 26px 60px}
   .wrap{max-width:1180px;margin:0 auto}
@@ -58,7 +50,7 @@
   .hbrow .t{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px}
   .hbrow .t b{font-family:var(--mono);font-weight:500}
   .hbar{height:8px;border-radius:6px;background:var(--bg2);overflow:hidden}
-  .hbar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--acc2),var(--acc))}
+  .hbar i{display:block;height:100%;border-radius:6px;background:var(--acc)}
   table{width:100%;border-collapse:collapse;font-size:16px;font-variant-numeric:tabular-nums}
   th{text-align:left;color:var(--dim);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.07em;
      padding:7px 8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);white-space:nowrap}
@@ -80,7 +72,6 @@
        padding:2px 11px;font-size:12px;cursor:pointer;font-family:inherit}
   .chip.on,.tb.on,.fh.on,.pgbtn.on{background:var(--acc);color:#03211d;border-color:transparent}
   .chip:hover,.tb:hover,.fh:hover{background:var(--line2)}
-  .chips .chip{width:auto;padding:5px 12px;margin:0;font-size:12px}
   input,select{background:var(--bg2);border:1px solid var(--line);color:var(--fg);border-radius:9px;padding:8px 11px;font-size:16px;outline:none}
   input:focus,select:focus{border-color:var(--acc2)}input{flex:1;min-width:200px}
   .anom{display:flex;flex-direction:column;gap:10px;background:var(--bg2);color:var(--fg)}
@@ -114,7 +105,6 @@
   .pgbtn:disabled{opacity:.4;cursor:default}
   .pgnum{font-size:12px;color:var(--dim)}
   tr.toprow{cursor:pointer}tr.toprow:hover{background:var(--zb)}
-  .card{background:var(--card);color:var(--fg);box-shadow:none;}
   .pill,.tb,.fh,.pgbtn,.anom{background:var(--bg2);color:var(--fg);}
 </style>
 </head>
@@ -122,18 +112,17 @@
 <div class="wrap">
   <header>
     <div>
-      <h1>Чеки и траты <span>·</span> личная аналитика</h1>
+      <h1>Аналитика покупок <span>X5</span></h1>
       <div class="sub" id="subtitle"></div>
     </div>
     <div style="margin-left:auto;display:flex;gap:10px;align-items:center">
       <div class="pill"><span class="dot"></span><span id="src"></span></div>
-      <button id="themeBtn" class="pill" style="cursor:pointer" title="Сменить тему">☀︎ / ☾</button>
     </div>
   </header>
   <nav id="dashnav" style="display:flex;gap:4px;flex-wrap:wrap;margin:-14px 0 18px;position:sticky;top:-8px;z-index:20;
               background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line)">
     <a href="#kpis" class="navlink">Обзор</a>
-    <a href="#sec-spend" class="navlink">Траты</a>
+    <a href="#sec-spend" class="navlink">Расходы</a>
     <a href="#sec-behave" class="navlink">Поведение</a>
     <a href="#sec-prices" class="navlink">Цены</a>
     <a href="#sec-insights" class="navlink">Наблюдения</a>
@@ -143,32 +132,32 @@
   <div class="kpis" id="kpis"></div>
 
   <div class="filters">
-    <input id="q" placeholder="Поиск по товару или магазину…">
+    <input id="q" placeholder="Поиск по товарам и магазинам…">
     <select id="month"></select>
     <select id="cat"></select>
-    <button class="pill" id="reset" style="cursor:pointer">Сбросить</button>
-    <button class="pill" id="csv" style="cursor:pointer">Экспорт CSV</button>
+    <button class="pill" id="reset" style="cursor:pointer">Сбросить фильтры</button>
+    <button class="pill" id="csv" style="cursor:pointer">Выгрузка CSV</button>
   </div>
 
   <div id="emptybox" style="display:none;text-align:center;padding:36px 20px;color:var(--mut);margin-bottom:14px">
-    <div style="font-size:15px;color:var(--fg);margin-bottom:6px">Ничего не найдено</div>
-    Под выбранные фильтры не попал ни один чек. Попробуйте смягчить условия или
-    <button class="pill" id="emptyreset" style="cursor:pointer;margin-left:6px">сбросить фильтры</button>
+    <div style="font-size:15px;color:var(--fg);margin-bottom:6px">Данные не найдены</div>
+    По заданным условиям отбора чеки не обнаружены. Измените параметры фильтрации или
+    <button class="pill" id="emptyreset" style="cursor:pointer;margin-left:6px">сбросить условия</button>
   </div>
   <div id="afbox" style="display:none;flex-wrap:wrap;gap:7px;margin:-8px 0 12px;align-items:center">
-    <span style="font-size:11px;color:var(--mut)">фильтры:</span>
+    <span style="font-size:11px;color:var(--mut)">активные фильтры:</span>
     <span id="afchips" style="display:contents"></span>
   </div>
 
   <div class="grid g2" style="margin-bottom:14px">
     <div class="card">
-      <h2 id="sec-spend">Траты по месяцам</h2>
+      <h2 id="sec-spend">Расходы по месяцам</h2>
       <div class="hint">сумма чеков за месяц, ₽</div>
       <div id="ch-month"></div>
     </div>
     <div class="card">
-      <h2>Категории</h2>
-      <div class="hint">доля в расходах, клик — фильтр</div>
+      <h2>Категории расходов</h2>
+      <div class="hint">доля в структуре расходов, клик — фильтрация</div>
       <div id="ch-cat" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"></div>
     </div>
   </div>
@@ -176,17 +165,17 @@
   <div class="grid g3" style="margin-bottom:14px">
     <div class="card">
       <h2 id="sec-behave">Средний чек по месяцам</h2>
-      <div class="hint">₽ за один поход</div>
+      <div class="hint">₽ за одно посещение магазина</div>
       <div id="ch-avg"></div>
     </div>
     <div class="card">
-      <h2>Где покупаю</h2>
-      <div class="hint">по точкам / местам расчётов</div>
+      <h2>Точки покупок</h2>
+      <div class="hint">распределение по местам расчётов</div>
       <div class="hb" id="ch-place"></div>
     </div>
     <div class="card">
-      <h2>Часы покупок</h2>
-      <div class="hint">сколько чеков в каждый час</div>
+      <h2>Время покупок</h2>
+      <div class="hint">количество чеков по часам суток</div>
       <div id="ch-hours"></div>
     </div>
   </div>
@@ -194,30 +183,30 @@
   <div class="grid g2b" style="margin-bottom:14px">
     <div class="card">
       <h2 id="sec-prices">Динамика цены товара</h2>
-      <div class="hint">цена за единицу по датам закупок</div>
+      <div class="hint">цена за единицу по датам покупок</div>
       <select id="itemSel" style="width:100%;margin-bottom:8px"></select>
       <div id="ch-price"></div>
       <div class="hint" style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap">
-        <span>● <span style="color:var(--acc)">обычная цена</span></span>
-        <span>● <span style="color:var(--warn)">по акции</span></span>
-        <span>● <span style="color:var(--vio)">чек с оплатой баллами</span></span>
+        <span>● <span style="color:var(--acc)">регулярная цена</span></span>
+        <span>● <span style="color:var(--warn)">цена по акции</span></span>
+        <span id="lgPts">● <span style="color:var(--vio)">чек с оплатой баллами</span></span>
       </div>
     </div>
     <div class="card">
-      <h2>Инфляция по вашей корзине</h2>
-      <div class="hint">медиана по одинаковым товарам: первая vs последняя покупка (промо-исключения отброшены)</div>
+      <h2>Изменение цен по корзине</h2>
+      <div class="hint">медиана по одинаковым товарам: первая и последняя покупка (промо-позиции исключены)</div>
       <div id="infl"></div>
     </div>
   </div>
 
   <div class="grid g2" style="margin-bottom:14px">
     <div class="card">
-      <h2 id="sec-insights">Аномалии и наблюдения</h2>
-      <div class="hint">скачки цен, промо, дубли, подписки, поздние покупки</div>
+      <h2 id="sec-insights">Наблюдения и отклонения</h2>
+      <div class="hint">изменение цен, акции, повторные покупки, подписки</div>
       <div class="anom" id="anoms"></div>
     </div>
     <div class="card">
-      <h2>Топ товаров по расходам</h2>
+      <h2>Ключевые товары по расходам</h2>
       <div class="hint">за выбранный период</div>
       <div class="scroll" style="max-height:420px"><table id="topItems"><thead><tr>
         <th>Товар</th><th class="num">Кол-во</th><th class="num">Сумма</th><th class="num">Ср. цена</th>
@@ -226,8 +215,8 @@
   </div>
 
   <div class="card">
-    <h2 id="sec-receipts">Все чеки</h2>
-    <div class="hint">клик по строке — раскрыть позиции, клик по шапке — сортировка <span id="cnt"></span></div>
+    <h2 id="sec-receipts">Реестр чеков</h2>
+    <div class="hint">клик по строке — раскрыть позиции, клик по заголовку — сортировка <span id="cnt"></span></div>
     <div class="scroll"><table id="recs"><thead><tr>
       <th data-key="d">Дата</th><th data-key="t">Время</th><th data-key="brand">Магазин</th><th>Точка</th>
       <th class="num" data-key="n">Позиций</th><th class="num" data-key="total">Сумма</th>
@@ -238,8 +227,16 @@
 </div>
 
 
-<script>
+
+  <script>
 const DATA = __DATA__;
+
+
+
+
+
+
+
 
 
 
@@ -250,9 +247,6 @@ const C = {acc:'#5eead4', acc2:'#60a5fa', warn:'#fbbf24', bad:'#f87171', ok:'#34
 const money = v => (v>=1000 ? Math.round(v).toLocaleString('ru-RU') : v.toFixed(2).replace('.',',')) + ' ₽';
 const money0 = v => Math.round(v).toLocaleString('ru-RU') + ' ₽';
 const num = (v,d=0) => Number(v).toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
-const niceNum = (range, round) => { const exp = Math.floor(Math.log10(range)); const frac = range / Math.pow(10, exp);
-  const step = round ? (frac < 1.5 ? 1 : frac < 3 ? 2 : frac < 7 ? 5 : 10) : (frac < 1 ? 1 : frac < 2 ? 2 : frac < 5 ? 5 : 10);
-  return step * Math.pow(10, exp); };
 const ruDate = s => s ? s.split('-').reverse().join('.') : '';
 const med = a => { if(!a.length) return 0; const b=[...a].sort((x,y)=>x-y); const m=b.length>>1;
   return b.length%2 ? b[m] : (b[m-1]+b[m])/2; };
@@ -265,18 +259,10 @@ const el = (t, a={}) => { const n = document.createElementNS(NS, t); for (const 
 // и не должны попадать в innerHTML сырыми (OWASP: инъекция в DOM расширения)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const state = {q:'', month:'all', cat:'all', open:new Set(), item:null, sort:{key:'d', dir:-1}, infDir:1};
-
-/* ---------- тема ---------- */
-function applyTheme(t){
-  document.documentElement.dataset.theme = t;
-  try{ localStorage.setItem('x5-theme', t); }catch(e){}
-}
-(function(){
-  let saved = null; try{ saved = localStorage.getItem('x5-theme'); }catch(e){}
-  applyTheme(saved || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
-  document.getElementById('themeBtn').onclick = () =>
-    applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-})();
+// адрес без почтового индекса и региона: «188641, Ленинградская обл., Всеволожский р-н,
+// Всеволожск, Дорога Жизни, 12» → «Всеволожск, Дорога Жизни, 12» (полный — в title)
+const shortPlace = (s) => (s||'').split(',').map(x=>x.trim()).filter(Boolean)
+  .filter(x=>!/\d{6}/.test(x) && !/(обл\.?|край|респ\.?|р-н|округ)/i.test(x)).join(', ');
 
 
 function sortRows(rs){
@@ -323,7 +309,7 @@ function kpis(rs, its){
   const days = new Set(rs.map(r=>r.d)).size || 1;
   const st = DATA.stats || {};
   const arr = [
-    ['Потрачено', money0(sum), `${n} ${plural(n,['чек','чека','чеков'])} · ${its.length} ${plural(its.length,['позиция','позиции','позиций'])}`],
+    ['Расходы', money0(sum), `${n} ${plural(n,['чек','чека','чеков'])} · ${its.length} ${plural(its.length,['позиция','позиции','позиций'])}`],
     ['Средний чек', money0(n?sum/n:0), `максимум ${money0(big.total)} · ${ruDate(big.d)}`],
     ['Чеков в месяц', num(n/(DATA.months.length||1),1), `за ${DATA.months.length} мес. периода`],
     ['Покупок в день', num(n/days,2), `в ${days} ${plural(days,['день','дня','дней'])} с покупками`],
@@ -332,14 +318,14 @@ function kpis(rs, its){
     arr.push(['Баллы X5 начислено', money0(st.bonus), `списано ${money0(st.bonus_spent||0)} (оплата покупок баллами)`]);
   if (st.points_paid > 0)
     arr.push(['Оплачено баллами', money0(st.points_paid),
-              `в ${st.points_count} ${plural(st.points_count,['чеке','чеках','чеках'])} — часть суммы «списанных» баллов; не считается скидкой`]);
+              `в ${st.points_count} ${plural(st.points_count,['чеке','чеках','чеках'])} — часть суммы списанных баллов; не учитывается как скидка`]);
   if (st.discount > 0)
     arr.push(['Сэкономлено на акциях', money0(st.discount),
               `${num(st.discount/(st.regular_total||1)*100,1)}% от цены без скидок`]);
   const tips = {
     'Баллы X5 начислено': 'Баллы, начисленные за покупки. «Списано» — из них потрачено на оплату.',
-    'Оплачено баллами': 'Часть суммы чеков, оплаченная баллами. Это НЕ скидка и не входит в «Сэкономлено».',
-    'Сэкономлено на акциях': 'Разница между ценой без скидок и оплаченной. База — все чеки периода.',
+    'Оплачено баллами': 'Часть суммы чеков, оплаченная баллами. Это не скидка и не входит в «Сэкономлено».',
+    'Сэкономлено на акциях': 'Разница между ценой без скидок и оплаченной суммой. Расчёт — по всем чекам периода.',
   };
   const html = arr;
   document.getElementById('kpis').innerHTML = html.map(([l,v,n])=>
@@ -377,7 +363,7 @@ function monthChart(rs){
     }
     const [yy,mm]=k.split('-');
     const tl=el('text',{x:P.l+gap*i+gap/2,y:H-9,class:'tick','text-anchor':'middle'});
-    tl.textContent = MON[+mm-1]+' '+yy.slice(2)+(partial?'*':''); svg.appendChild(tl);
+    tl.textContent = MON[+mm-1]+' '+yy.slice(2); svg.appendChild(tl);
   });
   if (keys.some(k=>k===DATA.period.from.slice(0,7)||k===DATA.period.to.slice(0,7))){
     const defs=el('defs');
@@ -386,7 +372,7 @@ function monthChart(rs){
     pat.appendChild(el('rect',{width:2.4,height:6,fill:'rgba(45,212,191,.55)'}));
     defs.appendChild(pat); svg.insertBefore(defs, svg.firstChild);
     const fn=el('text',{x:P.l,y:H-2,class:'tick',fill:'var(--dim)'});
-    fn.textContent = '* неполный месяц (штриховка) — период начинается или заканчивается в его середине'; svg.appendChild(fn);
+    fn.textContent = '* неполный месяц (штриховка) — период начинается или заканчивается в середине месяца'; svg.appendChild(fn);
   }
   host.appendChild(svg);
 }
@@ -414,14 +400,13 @@ function catChart(rs, receiptTotal){
     const tt=el('title'); tt.textContent=`${k}: ${money0(v)} (${(frac*100).toFixed(1)}%)`; c.appendChild(tt);
     svg.appendChild(c); off+=frac*C2;
   });
-  const c1=el('text',{x:cx,y:cy-2,'text-anchor':'middle',fill:'var(--fg)','font-size':'16','font-family':'ui-monospace,monospace','font-weight':'600'});
+  const c1=el('text',{x:cx,y:cy-2,'text-anchor':'middle',fill:'var(--fg)','font-size':'15','font-family':'ui-monospace,monospace','font-weight':'600'});
     // центр = сумма по ЧЕКАМ (та же, что в KPI «Потрачено»), а не по позициям —
   // раньше цифры расходились на ±1 ₽ и подрывали доверие
   c1.textContent = Math.round(receiptTotal).toLocaleString('ru-RU'); svg.appendChild(c1);
-  const note=el('title'); note.textContent='Доли считаются по суммам позиций; итог — по чекам. X5 округляет позиции, возможна разница ±1 ₽'; svg.appendChild(note);
+  const c2=el('text',{x:cx,y:cy+14,'text-anchor':'middle',fill:'var(--dim)','font-size':'9.5'}); c2.textContent='₽ по чекам · доли по позициям'; svg.appendChild(c2);
+  const note=el('title'); note.textContent='Доли рассчитаны по суммам позиций, итог — по чекам. X5 округляет суммы позиций, возможна разница ±1 ₽'; svg.appendChild(note);
   host.appendChild(svg);
-  const cap=document.createElement('div'); cap.className='hint'; cap.style.cssText='flex:1 0 100%;text-align:center;margin:6px 0 0;color:var(--mut);font-size:12px';
-  cap.textContent='₽ по чекам · доли по позициям'; host.appendChild(cap);
   const lg=document.createElement('div'); lg.className='lg'; lg.style.flex='1'; lg.style.minWidth='180px';
   lg.innerHTML = rows.map(([k,v],i)=>`<div class="lgrow ${state.cat===k?'on':''}" data-cat="${esc(k)}">
      <span class="sw" style="background:${C.pal[(i*3+1)%C.pal.length]}"></span>
@@ -466,10 +451,7 @@ function placeChart(rs){
   const agg={}; rs.forEach(r=>{const k=(r.brand? r.brand.replace(/^Покупка (в|на)\s+/,'')+' | '+(r.place||''):r.place||r.brand); agg[k]=(agg[k]||0)+r.total;});
   const rows=Object.entries(agg).sort((a,b)=>b[1]-a[1]).slice(0,6);
   const max=Math.max(...rows.map(r=>r[1]),1);
-  const short = (s) => {
-    const parts = (s||'').split(',').map(x=>x.trim()).filter(Boolean);
-    return parts.filter(x=>!/\d{6}/.test(x) && !/(обл\.?|край|респ\.?|р-н|округ)/i.test(x)).join(', ');
-  };
+  const short = shortPlace;
   const brandOf = (s) => /Пятёрочка/i.test(s) ? 'Пятёрочка' : /Перекрёсток/i.test(s) ? 'Перекрёсток' : /Чижик/i.test(s) ? 'Чижик' : '';
   host.innerHTML = rows.map(([k,v])=>{
     const brand = brandOf(k);
@@ -516,6 +498,9 @@ function priceChart(){
   sel.onchange=()=>{state.item=sel.value; priceChart();};
   const host=document.getElementById('ch-price'); host.innerHTML='';
   const s=DATA.series.find(x=>x.norm===state.item); if(!s) return;
+  // пункт легенды «чек с оплатой баллами» показываем только когда такие точки в серии есть:
+  // в расширении эти чеки исключены из истории цен, и мёртвая легенда вводит в заблуждение
+  const lgPts=document.getElementById('lgPts'); if(lgPts) lgPts.style.display = s.points.some(p=>p.pts)?'':'none';
   const P={l:44,r:12,t:14,b:24}, W=520, H=200, iw=W-P.l-P.r, ih=H-P.t-P.b;
   const ps=s.points, min=Math.min(...ps.map(p=>p.p))*0.96, max=Math.max(...ps.map(p=>p.p))*1.04;
   const X=i=>P.l+(ps.length>1?iw*i/(ps.length-1):iw/2), Y=v=>P.t+ih-ih*((v-min)/((max-min)||1));
@@ -567,7 +552,7 @@ function infl(rs){
   const avg=diffs.length? med(diffs.filter(d=>!d.sea).map(d=>d.pct)) : 0;
   host.innerHTML = `
     <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px">
-      <div><div class="kpi" style="padding:10px 14px"><div class="l">Медианный рост</div>
+      <div><div class="kpi" style="padding:10px 14px"><div class="l">Медианное изменение</div>
         <div class="v" style="font-size:20px;color:${avg>0?C.bad:C.ok}">${avg>0?'+':''}${num(avg,1)}%</div></div></div>
       <div><div class="kpi" style="padding:10px 14px"><div class="l">Подорожали</div>
         <div class="v" style="font-size:20px">${inflated.length}<span style="font-size:12px;color:var(--mut)"> / ${diffs.length}</span></div></div></div>
@@ -576,7 +561,7 @@ function infl(rs){
     </div>
     <div class="scroll" style="max-height:230px"><table><thead><tr>
       <th>Товар</th><th>Период</th><th class="num">Было</th><th class="num">Стало</th>
-      <th class="num" id="inflSort" style="cursor:pointer" title="сортировать по изменению">Δ ${state.infDir===1?'▲':'▼'}</th></tr></thead><tbody>
+      <th class="num" id="inflSort" style="cursor:pointer" title="сортировка по изменению">Δ ${state.infDir===1?'▲':'▼'}</th></tr></thead><tbody>
       ${diffs.slice(0,14).map(d=>`<tr title="сравнение первой и последней покупки · покупок: ${d.q}"><td style="font-size:12px">${esc(d.name)}<span class="cat-tag">${d.q}×</span></td>
         <td style="font-size:11px;color:var(--mut);white-space:nowrap">${ruDate(d.from)} → ${ruDate(d.to)}</td>
         <td class="num" style="color:var(--mut)">${num(d.pa,2)}</td>
@@ -606,7 +591,7 @@ function anoms(){
   const host=document.getElementById('anoms');
   host.innerHTML = DATA.anomalies.map(a=>`<div class="a ${a.lvl}">
     <div class="ic" style="display:flex;align-items:center">${aicon(a.icon)}</div><div><div class="tt">${esc(a.title)}</div><div class="dd">${esc(a.text)}</div></div></div>`).join('')
-    || '<div class="muted">Ничего подозрительного не найдено.</div>';
+    || '<div class="muted">Отклонений не выявлено.</div>';
 }
 
 /* ---------- топ товаров ---------- */
@@ -615,11 +600,11 @@ function topItems(rs){
   const its=itemsOf(rs), agg={};
   its.forEach(i=>{const k=i.norm; (agg[k]=agg[k]||{n:i.n,q:0,s:0,c:i.c}).q+=i.q; agg[k].s+=i.t;});
   const rows=Object.entries(agg).sort((a,b)=>b[1].s-a[1].s).slice(0,40);
-  tb.innerHTML = rows.map(([k,v])=>`<tr class="toprow" data-norm="${esc(k)}" title="нажмите — график цены этого товара">
+  tb.innerHTML = rows.map(([k,v])=>`<tr class="toprow" data-norm="${esc(k)}" title="Нажмите, чтобы открыть график цены товара">
     <td style="font-size:12px" title="${esc(v.n)}"><span style="display:inline-block;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom">${esc(v.n)}</span><span class="cat-tag">${esc(v.c)}</span></td>
     <td class="num">${v.q.toFixed(v.q%1?2:0)}</td><td class="num">${num(v.s)}</td>
     <td class="num" style="color:var(--mut)">${num(v.s/v.q,2)}</td></tr>`).join('')
-    || '<tr><td colspan="4" class="muted">Нет данных под фильтр</td></tr>';
+    || '<tr><td colspan="4" class="muted">Нет данных по заданному фильтру</td></tr>';
   // кросс-линк: клик по товару открывает его график цены (товар берётся только из series —
   // с историей повторных покупок; иначе графика не будет)
   tb.querySelectorAll('tr.toprow').forEach(tr=>tr.onclick=()=>{
@@ -655,9 +640,9 @@ function receiptsTable(rs){
       <td style="white-space:nowrap"><span class="chev">▸</span> ${ruDate(r.d)}</td>
       <td class="num">${r.t||''}</td>
       <td>${esc(r.brand)}</td>
-      <td class="muted" title="${esc(r.place||'')}" style="font-size:11.5px;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.place||'')}</td>
+      <td class="muted" title="${esc(r.place||'')}" style="font-size:11.5px;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(shortPlace(r.place)||r.place||'')}</td>
       <td class="num">${r.items.length}</td>
-      <td class="num"><b>${num(r.total,2)}</b>${r.disc>0?`<div style="font-size:10.5px;color:C.ok">−${num(r.disc,2)}</div>`:''}</td></tr>`;
+      <td class="num"><b>${num(r.total,2)}</b>${r.disc>0?`<div style="font-size:10.5px;color:${C.ok}" title="скидка по акциям">−${num(r.disc,2)}</div>`:''}</td></tr>`;
     if(!open) return head;
     const rows = r.items.map(i=>`<div class="item">
         <span class="nm">${esc(i.n)}<span class="cat-tag">${esc(i.c)}</span></span>
@@ -703,7 +688,7 @@ function csvExport(){
   // подтверждение действия: юзер видит, что выгрузка прошла и сколько строк попало
   const box=document.getElementById('toasts'); if(!box) return;
   const t=document.createElement('div'); t.className='toast';
-  t.textContent=`Экспортировано ${rs.length} ${plural(rs.length,['чек','чека','чеков'])} с учётом фильтров`;
+  t.textContent=`Выгрузка завершена: ${rs.length} ${plural(rs.length,['чек','чека','чеков'])} с учётом активных фильтров`;
   box.appendChild(t);
   setTimeout(()=>{t.classList.add('out'); setTimeout(()=>t.remove(),350);},2600);
 }
@@ -722,7 +707,7 @@ function renderActiveFilters(){
   const box=document.getElementById('afbox'), chips=document.getElementById('afchips');
   const list=[];
   if (state.q.trim()) list.push({k:'q', t:`поиск: «${state.q.trim()}»`});
-  if (state.month!=='all'){const [y,m]=state.month.split('-'); list.push({k:'month', t:`месяц: ${MON[+m-1]} ${y}`});}
+  if (state.month!=='all'){const [y,m]=state.month.split('-'); list.push({k:'month', t:`период: ${MON[+m-1]} ${y}`});}
   if (state.cat!=='all') list.push({k:'cat', t:`категория: ${state.cat}`});
   if (!list.length){box.style.display='none'; chips.innerHTML=''; return;}
   box.style.display='flex';
@@ -753,13 +738,13 @@ function render(){
 }
 function boot(){
   document.getElementById('subtitle').textContent =
-    `период ${ruDate(DATA.period.from)} — ${ruDate(DATA.period.to)} · источник: история покупок X5 Клуб`;
+    `Период ${ruDate(DATA.period.from)} — ${ruDate(DATA.period.to)} · источник: история покупок X5 Клуб`;
   document.getElementById('src').textContent = DATA.source;
   document.getElementById('foot').innerHTML =
     `Данные: ${DATA.receipts.length} ${plural(DATA.receipts.length,['покупка','покупки','покупок'])} из истории X5 Клуб, `+
     `${DATA.receipts.reduce((a,r)=>a+r.items.length,0)} ${plural(DATA.receipts.reduce((a,r)=>a+r.items.length,0),['позиция','позиции','позиций'])}, `+
-    `${DATA.months.length} ${plural(DATA.months.length,['месяц','месяца','месяцев'])} в периоде. Собрано ${DATA.generated}.<br>`+
-    `Обновление: кнопка «Обновить» в попапе расширения (или «Синхронизировать сейчас» в настройках) — докачивает историю за выбранную глубину месяцев. Выгрузка в CSV — кнопка «Экспорт CSV» над графиками.`;
+    `${DATA.months.length} ${plural(DATA.months.length,['месяц','месяца','месяцев'])} в периоде. Сформировано ${DATA.generated}.<br>`+
+    `Обновление данных: кнопка «Обновить данные» в меню расширения — докачивает историю за заданную глубину месяцев. Выгрузка в CSV выполняется кнопкой «Выгрузка CSV» над графиками.`;
   const mSel=document.getElementById('month');
   mSel.innerHTML = '<option value="all">Все месяцы</option>' +
     DATA.months.map(m=>{const [y,mm]=m.split('-');return `<option value="${m}">${MON[+mm-1]} ${y}</option>`;}).join('');
@@ -777,11 +762,11 @@ function boot(){
   const chips=document.createElement('div');
   chips.className='chips'; chips.style.cssText='display:flex;gap:6px;margin:10px 0 0;flex-wrap:wrap';
   chips.innerHTML = [[30,'30 дней'],[90,'90 дней'],[365,'год'],[null,'весь период']]
-    .map(([d,label])=>`<button class="chip" data-days="${d??''}">${label}</button>`).join('');
-  document.querySelector('.filters').after(chips);
+    .map(([d,label])=>`<button class="ghost chip" data-days="${d??''}" style="width:auto;padding:5px 12px;margin:0;font-size:12px">${label}</button>`).join('');
+  cSel.parentNode.insertBefore(chips, cSel.nextSibling);
   const paint=()=>chips.querySelectorAll('.chip').forEach(b=>{
     const active = (b.dataset.days==='' && !state.days) || (b.dataset.days!=='' && state.days===+b.dataset.days);
-    b.classList.toggle('on', active);});
+    b.style.background = active ? 'C.acc' : ''; b.style.color = active ? '#06251f' : '';});
   chips.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
     state.days = b.dataset.days==='' ? null : +b.dataset.days; paint(); render();});
   paint();
@@ -800,7 +785,7 @@ function boot(){
   paintSort();
   priceChart(); anoms(); render();
 }
-__X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); const c = document.getElementById('cnt'); if (c) c.textContent = '— ошибка отрисовки: ' + e.message; }
+__X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); const c = document.getElementById('cnt'); if (c) c.textContent = '— ошибка отрисовки дашборда: ' + e.message; }
 
 
 /* ---------- nav scroll-spy ---------- */
@@ -821,3 +806,5 @@ __X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); cons
   <div id="toasts" style="position:fixed;right:18px;bottom:18px;z-index:100;display:flex;flex-direction:column;gap:8px"></div>
 </body>
 </html>
+
+

@@ -1,11 +1,18 @@
 (function(){
 let __X5DATA = globalThis.__X5_DATA__ || window.__X5_INLINE_DATA__ || null;
 let __X5BOOTED = 0;
-const __X5T = setInterval(() => { const d = globalThis.__X5_DATA__ || window.__X5_INLINE_DATA__; if (d && d.receipts && d.receipts.length && (!__X5DATA || !__X5DATA.receipts)) { __X5DATA = d; if (!__X5BOOTED) { __X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); const c = document.getElementById('cnt'); if (c) c.textContent = '— ошибка отрисовки: ' + e.message; } } } }, 120);
+const __X5T = setInterval(() => { const d = globalThis.__X5_DATA__ || window.__X5_INLINE_DATA__; if (d && d.receipts && d.receipts.length && (!__X5DATA || !__X5DATA.receipts)) { __X5DATA = d; if (!__X5BOOTED) { __X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); const c = document.getElementById('cnt'); if (c) c.textContent = '— ошибка отрисовки дашборда: ' + e.message; } } } }, 120);
 setTimeout(() => clearInterval(__X5T), 8000);
-
+(function(){ const d = document.documentElement; d.style.setProperty('--card','#ffffff'); d.style.setProperty('--bg','#f5f7fa'); d.style.setProperty('--bg2','#edf0f3'); d.style.setProperty('--fg','#14161a'); d.style.setProperty('--dim','#5A6878'); d.style.setProperty('--mut','#5F6C7C'); })();
 const DATA = __X5DATA;
-if (!DATA || !DATA.receipts) { const c = document.getElementById('cnt'); if (c) c.textContent = '— данные не переданы, обновите через popup'; }
+if (!DATA || !DATA.receipts) { const c = document.getElementById('cnt'); if (c) c.textContent = '— данные не загружены, обновите через меню расширения'; }
+
+
+
+
+
+
+
 
 
 
@@ -17,9 +24,6 @@ const C = {acc:'#5eead4', acc2:'#60a5fa', warn:'#fbbf24', bad:'#f87171', ok:'#34
 const money = v => (v>=1000 ? Math.round(v).toLocaleString('ru-RU') : v.toFixed(2).replace('.',',')) + ' ₽';
 const money0 = v => Math.round(v).toLocaleString('ru-RU') + ' ₽';
 const num = (v,d=0) => Number(v).toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
-const niceNum = (range, round) => { const exp = Math.floor(Math.log10(range)); const frac = range / Math.pow(10, exp);
-  const step = round ? (frac < 1.5 ? 1 : frac < 3 ? 2 : frac < 7 ? 5 : 10) : (frac < 1 ? 1 : frac < 2 ? 2 : frac < 5 ? 5 : 10);
-  return step * Math.pow(10, exp); };
 const ruDate = s => s ? s.split('-').reverse().join('.') : '';
 const med = a => { if(!a.length) return 0; const b=[...a].sort((x,y)=>x-y); const m=b.length>>1;
   return b.length%2 ? b[m] : (b[m-1]+b[m])/2; };
@@ -32,18 +36,10 @@ const el = (t, a={}) => { const n = document.createElementNS(NS, t); for (const 
 // и не должны попадать в innerHTML сырыми (OWASP: инъекция в DOM расширения)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const state = {q:'', month:'all', cat:'all', open:new Set(), item:null, sort:{key:'d', dir:-1}, infDir:1};
-
-/* ---------- тема ---------- */
-function applyTheme(t){
-  document.documentElement.dataset.theme = t;
-  try{ localStorage.setItem('x5-theme', t); }catch(e){}
-}
-(function(){
-  let saved = null; try{ saved = localStorage.getItem('x5-theme'); }catch(e){}
-  applyTheme(saved || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
-  document.getElementById('themeBtn').onclick = () =>
-    applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-})();
+// адрес без почтового индекса и региона: «188641, Ленинградская обл., Всеволожский р-н,
+// Всеволожск, Дорога Жизни, 12» → «Всеволожск, Дорога Жизни, 12» (полный — в title)
+const shortPlace = (s) => (s||'').split(',').map(x=>x.trim()).filter(Boolean)
+  .filter(x=>!/\d{6}/.test(x) && !/(обл\.?|край|респ\.?|р-н|округ)/i.test(x)).join(', ');
 
 
 function sortRows(rs){
@@ -90,7 +86,7 @@ function kpis(rs, its){
   const days = new Set(rs.map(r=>r.d)).size || 1;
   const st = DATA.stats || {};
   const arr = [
-    ['Потрачено', money0(sum), `${n} ${plural(n,['чек','чека','чеков'])} · ${its.length} ${plural(its.length,['позиция','позиции','позиций'])}`],
+    ['Расходы', money0(sum), `${n} ${plural(n,['чек','чека','чеков'])} · ${its.length} ${plural(its.length,['позиция','позиции','позиций'])}`],
     ['Средний чек', money0(n?sum/n:0), `максимум ${money0(big.total)} · ${ruDate(big.d)}`],
     ['Чеков в месяц', num(n/(DATA.months.length||1),1), `за ${DATA.months.length} мес. периода`],
     ['Покупок в день', num(n/days,2), `в ${days} ${plural(days,['день','дня','дней'])} с покупками`],
@@ -99,14 +95,14 @@ function kpis(rs, its){
     arr.push(['Баллы X5 начислено', money0(st.bonus), `списано ${money0(st.bonus_spent||0)} (оплата покупок баллами)`]);
   if (st.points_paid > 0)
     arr.push(['Оплачено баллами', money0(st.points_paid),
-              `в ${st.points_count} ${plural(st.points_count,['чеке','чеках','чеках'])} — часть суммы «списанных» баллов; не считается скидкой`]);
+              `в ${st.points_count} ${plural(st.points_count,['чеке','чеках','чеках'])} — часть суммы списанных баллов; не учитывается как скидка`]);
   if (st.discount > 0)
     arr.push(['Сэкономлено на акциях', money0(st.discount),
               `${num(st.discount/(st.regular_total||1)*100,1)}% от цены без скидок`]);
   const tips = {
     'Баллы X5 начислено': 'Баллы, начисленные за покупки. «Списано» — из них потрачено на оплату.',
-    'Оплачено баллами': 'Часть суммы чеков, оплаченная баллами. Это НЕ скидка и не входит в «Сэкономлено».',
-    'Сэкономлено на акциях': 'Разница между ценой без скидок и оплаченной. База — все чеки периода.',
+    'Оплачено баллами': 'Часть суммы чеков, оплаченная баллами. Это не скидка и не входит в «Сэкономлено».',
+    'Сэкономлено на акциях': 'Разница между ценой без скидок и оплаченной суммой. Расчёт — по всем чекам периода.',
   };
   const html = arr;
   document.getElementById('kpis').innerHTML = html.map(([l,v,n])=>
@@ -144,7 +140,7 @@ function monthChart(rs){
     }
     const [yy,mm]=k.split('-');
     const tl=el('text',{x:P.l+gap*i+gap/2,y:H-9,class:'tick','text-anchor':'middle'});
-    tl.textContent = MON[+mm-1]+' '+yy.slice(2)+(partial?'*':''); svg.appendChild(tl);
+    tl.textContent = MON[+mm-1]+' '+yy.slice(2); svg.appendChild(tl);
   });
   if (keys.some(k=>k===DATA.period.from.slice(0,7)||k===DATA.period.to.slice(0,7))){
     const defs=el('defs');
@@ -153,7 +149,7 @@ function monthChart(rs){
     pat.appendChild(el('rect',{width:2.4,height:6,fill:'rgba(45,212,191,.55)'}));
     defs.appendChild(pat); svg.insertBefore(defs, svg.firstChild);
     const fn=el('text',{x:P.l,y:H-2,class:'tick',fill:'var(--dim)'});
-    fn.textContent = '* неполный месяц (штриховка) — период начинается или заканчивается в его середине'; svg.appendChild(fn);
+    fn.textContent = '* неполный месяц (штриховка) — период начинается или заканчивается в середине месяца'; svg.appendChild(fn);
   }
   host.appendChild(svg);
 }
@@ -181,14 +177,13 @@ function catChart(rs, receiptTotal){
     const tt=el('title'); tt.textContent=`${k}: ${money0(v)} (${(frac*100).toFixed(1)}%)`; c.appendChild(tt);
     svg.appendChild(c); off+=frac*C2;
   });
-  const c1=el('text',{x:cx,y:cy-2,'text-anchor':'middle',fill:'var(--fg)','font-size':'16','font-family':'ui-monospace,monospace','font-weight':'600'});
+  const c1=el('text',{x:cx,y:cy-2,'text-anchor':'middle',fill:'var(--fg)','font-size':'15','font-family':'ui-monospace,monospace','font-weight':'600'});
     // центр = сумма по ЧЕКАМ (та же, что в KPI «Потрачено»), а не по позициям —
   // раньше цифры расходились на ±1 ₽ и подрывали доверие
   c1.textContent = Math.round(receiptTotal).toLocaleString('ru-RU'); svg.appendChild(c1);
-  const note=el('title'); note.textContent='Доли считаются по суммам позиций; итог — по чекам. X5 округляет позиции, возможна разница ±1 ₽'; svg.appendChild(note);
+  const c2=el('text',{x:cx,y:cy+14,'text-anchor':'middle',fill:'var(--dim)','font-size':'9.5'}); c2.textContent='₽ по чекам · доли по позициям'; svg.appendChild(c2);
+  const note=el('title'); note.textContent='Доли рассчитаны по суммам позиций, итог — по чекам. X5 округляет суммы позиций, возможна разница ±1 ₽'; svg.appendChild(note);
   host.appendChild(svg);
-  const cap=document.createElement('div'); cap.className='hint'; cap.style.cssText='flex:1 0 100%;text-align:center;margin:6px 0 0;color:var(--mut);font-size:12px';
-  cap.textContent='₽ по чекам · доли по позициям'; host.appendChild(cap);
   const lg=document.createElement('div'); lg.className='lg'; lg.style.flex='1'; lg.style.minWidth='180px';
   lg.innerHTML = rows.map(([k,v],i)=>`<div class="lgrow ${state.cat===k?'on':''}" data-cat="${esc(k)}">
      <span class="sw" style="background:${C.pal[(i*3+1)%C.pal.length]}"></span>
@@ -233,10 +228,7 @@ function placeChart(rs){
   const agg={}; rs.forEach(r=>{const k=(r.brand? r.brand.replace(/^Покупка (в|на)\s+/,'')+' | '+(r.place||''):r.place||r.brand); agg[k]=(agg[k]||0)+r.total;});
   const rows=Object.entries(agg).sort((a,b)=>b[1]-a[1]).slice(0,6);
   const max=Math.max(...rows.map(r=>r[1]),1);
-  const short = (s) => {
-    const parts = (s||'').split(',').map(x=>x.trim()).filter(Boolean);
-    return parts.filter(x=>!/\d{6}/.test(x) && !/(обл\.?|край|респ\.?|р-н|округ)/i.test(x)).join(', ');
-  };
+  const short = shortPlace;
   const brandOf = (s) => /Пятёрочка/i.test(s) ? 'Пятёрочка' : /Перекрёсток/i.test(s) ? 'Перекрёсток' : /Чижик/i.test(s) ? 'Чижик' : '';
   host.innerHTML = rows.map(([k,v])=>{
     const brand = brandOf(k);
@@ -283,6 +275,9 @@ function priceChart(){
   sel.onchange=()=>{state.item=sel.value; priceChart();};
   const host=document.getElementById('ch-price'); host.innerHTML='';
   const s=DATA.series.find(x=>x.norm===state.item); if(!s) return;
+  // пункт легенды «чек с оплатой баллами» показываем только когда такие точки в серии есть:
+  // в расширении эти чеки исключены из истории цен, и мёртвая легенда вводит в заблуждение
+  const lgPts=document.getElementById('lgPts'); if(lgPts) lgPts.style.display = s.points.some(p=>p.pts)?'':'none';
   const P={l:44,r:12,t:14,b:24}, W=520, H=200, iw=W-P.l-P.r, ih=H-P.t-P.b;
   const ps=s.points, min=Math.min(...ps.map(p=>p.p))*0.96, max=Math.max(...ps.map(p=>p.p))*1.04;
   const X=i=>P.l+(ps.length>1?iw*i/(ps.length-1):iw/2), Y=v=>P.t+ih-ih*((v-min)/((max-min)||1));
@@ -334,7 +329,7 @@ function infl(rs){
   const avg=diffs.length? med(diffs.filter(d=>!d.sea).map(d=>d.pct)) : 0;
   host.innerHTML = `
     <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px">
-      <div><div class="kpi" style="padding:10px 14px"><div class="l">Медианный рост</div>
+      <div><div class="kpi" style="padding:10px 14px"><div class="l">Медианное изменение</div>
         <div class="v" style="font-size:20px;color:${avg>0?C.bad:C.ok}">${avg>0?'+':''}${num(avg,1)}%</div></div></div>
       <div><div class="kpi" style="padding:10px 14px"><div class="l">Подорожали</div>
         <div class="v" style="font-size:20px">${inflated.length}<span style="font-size:12px;color:var(--mut)"> / ${diffs.length}</span></div></div></div>
@@ -343,7 +338,7 @@ function infl(rs){
     </div>
     <div class="scroll" style="max-height:230px"><table><thead><tr>
       <th>Товар</th><th>Период</th><th class="num">Было</th><th class="num">Стало</th>
-      <th class="num" id="inflSort" style="cursor:pointer" title="сортировать по изменению">Δ ${state.infDir===1?'▲':'▼'}</th></tr></thead><tbody>
+      <th class="num" id="inflSort" style="cursor:pointer" title="сортировка по изменению">Δ ${state.infDir===1?'▲':'▼'}</th></tr></thead><tbody>
       ${diffs.slice(0,14).map(d=>`<tr title="сравнение первой и последней покупки · покупок: ${d.q}"><td style="font-size:12px">${esc(d.name)}<span class="cat-tag">${d.q}×</span></td>
         <td style="font-size:11px;color:var(--mut);white-space:nowrap">${ruDate(d.from)} → ${ruDate(d.to)}</td>
         <td class="num" style="color:var(--mut)">${num(d.pa,2)}</td>
@@ -373,7 +368,7 @@ function anoms(){
   const host=document.getElementById('anoms');
   host.innerHTML = DATA.anomalies.map(a=>`<div class="a ${a.lvl}">
     <div class="ic" style="display:flex;align-items:center">${aicon(a.icon)}</div><div><div class="tt">${esc(a.title)}</div><div class="dd">${esc(a.text)}</div></div></div>`).join('')
-    || '<div class="muted">Ничего подозрительного не найдено.</div>';
+    || '<div class="muted">Отклонений не выявлено.</div>';
 }
 
 /* ---------- топ товаров ---------- */
@@ -382,11 +377,11 @@ function topItems(rs){
   const its=itemsOf(rs), agg={};
   its.forEach(i=>{const k=i.norm; (agg[k]=agg[k]||{n:i.n,q:0,s:0,c:i.c}).q+=i.q; agg[k].s+=i.t;});
   const rows=Object.entries(agg).sort((a,b)=>b[1].s-a[1].s).slice(0,40);
-  tb.innerHTML = rows.map(([k,v])=>`<tr class="toprow" data-norm="${esc(k)}" title="нажмите — график цены этого товара">
+  tb.innerHTML = rows.map(([k,v])=>`<tr class="toprow" data-norm="${esc(k)}" title="Нажмите, чтобы открыть график цены товара">
     <td style="font-size:12px" title="${esc(v.n)}"><span style="display:inline-block;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom">${esc(v.n)}</span><span class="cat-tag">${esc(v.c)}</span></td>
     <td class="num">${v.q.toFixed(v.q%1?2:0)}</td><td class="num">${num(v.s)}</td>
     <td class="num" style="color:var(--mut)">${num(v.s/v.q,2)}</td></tr>`).join('')
-    || '<tr><td colspan="4" class="muted">Нет данных под фильтр</td></tr>';
+    || '<tr><td colspan="4" class="muted">Нет данных по заданному фильтру</td></tr>';
   // кросс-линк: клик по товару открывает его график цены (товар берётся только из series —
   // с историей повторных покупок; иначе графика не будет)
   tb.querySelectorAll('tr.toprow').forEach(tr=>tr.onclick=()=>{
@@ -422,9 +417,9 @@ function receiptsTable(rs){
       <td style="white-space:nowrap"><span class="chev">▸</span> ${ruDate(r.d)}</td>
       <td class="num">${r.t||''}</td>
       <td>${esc(r.brand)}</td>
-      <td class="muted" title="${esc(r.place||'')}" style="font-size:11.5px;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.place||'')}</td>
+      <td class="muted" title="${esc(r.place||'')}" style="font-size:11.5px;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(shortPlace(r.place)||r.place||'')}</td>
       <td class="num">${r.items.length}</td>
-      <td class="num"><b>${num(r.total,2)}</b>${r.disc>0?`<div style="font-size:10.5px;color:C.ok">−${num(r.disc,2)}</div>`:''}</td></tr>`;
+      <td class="num"><b>${num(r.total,2)}</b>${r.disc>0?`<div style="font-size:10.5px;color:${C.ok}" title="скидка по акциям">−${num(r.disc,2)}</div>`:''}</td></tr>`;
     if(!open) return head;
     const rows = r.items.map(i=>`<div class="item">
         <span class="nm">${esc(i.n)}<span class="cat-tag">${esc(i.c)}</span></span>
@@ -470,7 +465,7 @@ function csvExport(){
   // подтверждение действия: юзер видит, что выгрузка прошла и сколько строк попало
   const box=document.getElementById('toasts'); if(!box) return;
   const t=document.createElement('div'); t.className='toast';
-  t.textContent=`Экспортировано ${rs.length} ${plural(rs.length,['чек','чека','чеков'])} с учётом фильтров`;
+  t.textContent=`Выгрузка завершена: ${rs.length} ${plural(rs.length,['чек','чека','чеков'])} с учётом активных фильтров`;
   box.appendChild(t);
   setTimeout(()=>{t.classList.add('out'); setTimeout(()=>t.remove(),350);},2600);
 }
@@ -489,7 +484,7 @@ function renderActiveFilters(){
   const box=document.getElementById('afbox'), chips=document.getElementById('afchips');
   const list=[];
   if (state.q.trim()) list.push({k:'q', t:`поиск: «${state.q.trim()}»`});
-  if (state.month!=='all'){const [y,m]=state.month.split('-'); list.push({k:'month', t:`месяц: ${MON[+m-1]} ${y}`});}
+  if (state.month!=='all'){const [y,m]=state.month.split('-'); list.push({k:'month', t:`период: ${MON[+m-1]} ${y}`});}
   if (state.cat!=='all') list.push({k:'cat', t:`категория: ${state.cat}`});
   if (!list.length){box.style.display='none'; chips.innerHTML=''; return;}
   box.style.display='flex';
@@ -520,13 +515,13 @@ function render(){
 }
 function boot(){
   document.getElementById('subtitle').textContent =
-    `период ${ruDate(DATA.period.from)} — ${ruDate(DATA.period.to)} · источник: история покупок X5 Клуб`;
+    `Период ${ruDate(DATA.period.from)} — ${ruDate(DATA.period.to)} · источник: история покупок X5 Клуб`;
   document.getElementById('src').textContent = DATA.source;
   document.getElementById('foot').innerHTML =
     `Данные: ${DATA.receipts.length} ${plural(DATA.receipts.length,['покупка','покупки','покупок'])} из истории X5 Клуб, `+
     `${DATA.receipts.reduce((a,r)=>a+r.items.length,0)} ${plural(DATA.receipts.reduce((a,r)=>a+r.items.length,0),['позиция','позиции','позиций'])}, `+
-    `${DATA.months.length} ${plural(DATA.months.length,['месяц','месяца','месяцев'])} в периоде. Собрано ${DATA.generated}.<br>`+
-    `Обновление: кнопка «Обновить» в попапе расширения (или «Синхронизировать сейчас» в настройках) — докачивает историю за выбранную глубину месяцев. Выгрузка в CSV — кнопка «Экспорт CSV» над графиками.`;
+    `${DATA.months.length} ${plural(DATA.months.length,['месяц','месяца','месяцев'])} в периоде. Сформировано ${DATA.generated}.<br>`+
+    `Обновление данных: кнопка «Обновить данные» в меню расширения — докачивает историю за заданную глубину месяцев. Выгрузка в CSV выполняется кнопкой «Выгрузка CSV» над графиками.`;
   const mSel=document.getElementById('month');
   mSel.innerHTML = '<option value="all">Все месяцы</option>' +
     DATA.months.map(m=>{const [y,mm]=m.split('-');return `<option value="${m}">${MON[+mm-1]} ${y}</option>`;}).join('');
@@ -544,11 +539,11 @@ function boot(){
   const chips=document.createElement('div');
   chips.className='chips'; chips.style.cssText='display:flex;gap:6px;margin:10px 0 0;flex-wrap:wrap';
   chips.innerHTML = [[30,'30 дней'],[90,'90 дней'],[365,'год'],[null,'весь период']]
-    .map(([d,label])=>`<button class="chip" data-days="${d??''}">${label}</button>`).join('');
-  document.querySelector('.filters').after(chips);
+    .map(([d,label])=>`<button class="ghost chip" data-days="${d??''}" style="width:auto;padding:5px 12px;margin:0;font-size:12px">${label}</button>`).join('');
+  cSel.parentNode.insertBefore(chips, cSel.nextSibling);
   const paint=()=>chips.querySelectorAll('.chip').forEach(b=>{
     const active = (b.dataset.days==='' && !state.days) || (b.dataset.days!=='' && state.days===+b.dataset.days);
-    b.classList.toggle('on', active);});
+    b.style.background = active ? 'C.acc' : ''; b.style.color = active ? '#06251f' : '';});
   chips.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
     state.days = b.dataset.days==='' ? null : +b.dataset.days; paint(); render();});
   paint();
@@ -567,7 +562,7 @@ function boot(){
   paintSort();
   priceChart(); anoms(); render();
 }
-__X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); const c = document.getElementById('cnt'); if (c) c.textContent = '— ошибка отрисовки: ' + e.message; }
+__X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); const c = document.getElementById('cnt'); if (c) c.textContent = '— ошибка отрисовки дашборда: ' + e.message; }
 
 
 /* ---------- nav scroll-spy ---------- */
@@ -584,3 +579,4 @@ __X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); cons
   targets.forEach(t => spy.observe(t));
 })();
 })();
+

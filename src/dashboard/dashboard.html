@@ -6,26 +6,18 @@
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Чеки и траты — дашборд</title>
+<title>Аналитика покупок X5 — дашборд</title>
   <style>
 
 :root{
-    --bg:#0d1014; --bg2:#131820; --card:#161c26; --line:#24303f; --line2:#1b2431;
-    --fg:#e8edf5; --mut:#8b99ad; --dim:#5d6b7d; --zb:rgba(255,255,255,.035);
-    --acc:#5eead4; --acc2:#60a5fa; --warn:#fbbf24; --bad:#f87171; --ok:#34d399; --vio:#a78bfa;
-    --accent-dim:rgba(94,234,212,.14); --surface2:var(--bg2);
-    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
-  }
-  html[data-theme="light"]{
     --bg:#f1f4f7; --bg2:#e9eef2; --card:#ffffff; --line:#dbe3ea; --line2:#eef1f5;
     --fg:#101826; --mut:#5F6C7C; --dim:#5A6878; --zb:rgba(16,24,38,.045);
     --acc:#0d9488; --acc2:#2563eb; --warn:#b45309; --bad:#dc2626; --ok:#059669; --vio:#7c3aed;
     --accent-dim:rgba(13,148,136,.12); --surface2:var(--bg2);
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
   }
-  html[data-theme="light"] .card{box-shadow:0 2px 10px rgba(16,24,38,.06)}
-  *{box-sizing:border-box
-  [data-theme="light"] .card{background:var(--card)}
-[data-theme="dark"] .card{background:var(--kpi-bg,var(--card))}}
+  *{box-sizing:border-box}
+  .card{box-shadow:0 2px 10px rgba(16,24,38,.06);background:var(--card)}
   body{margin:0;background:radial-gradient(1200px 700px at 15% -10%,var(--bg2) 0%,var(--bg) 55%) fixed;
        color:var(--fg);font:15px/1.5 -apple-system,"Segoe UI",Roboto,Inter,sans-serif;padding:28px 26px 60px}
   .wrap{max-width:1180px;margin:0 auto}
@@ -61,7 +53,7 @@
   .hbrow .t{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px}
   .hbrow .t b{font-family:var(--mono);font-weight:500}
   .hbar{height:8px;border-radius:6px;background:var(--bg2);overflow:hidden}
-  .hbar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--acc2),var(--acc))}
+  .hbar i{display:block;height:100%;border-radius:6px;background:var(--acc)}
   table{width:100%;border-collapse:collapse;font-size:16px;font-variant-numeric:tabular-nums}
   th{text-align:left;color:var(--dim);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.07em;
      padding:7px 8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);white-space:nowrap}
@@ -116,30 +108,24 @@
   .pgbtn:disabled{opacity:.4;cursor:default}
   .pgnum{font-size:12px;color:var(--dim)}
   tr.toprow{cursor:pointer}tr.toprow:hover{background:var(--zb)}
-</head>
-
-@media (prefers-color-scheme: light),[data-theme=light],:root.light,:root:not([data-theme=dark]){--bg:#f5f7fa;--bg2:#edf0f3;--card:#ffffff;--fg:#14161a;--dim:#5A6878;--mut:#5F6C7C;--line:#d7dce2;--ink:#222a34;}
-.card{background:var(--card);color:var(--fg);box-shadow:none;}
-.pill,.tb,.fh,.pgbtn,.anom{background:var(--bg2);color:var(--fg);}
-:root{--bg:#f5f7fa;--bg2:#edf0f3;--card:#ffffff;--fg:#14161a;--dim:#5A6878;--mut:#5F6C7C;--line:#d7dce2;--ink:#222a34;}[data-theme=dark]{--bg:#161c26;--bg2:#1e2530;--card:#1c2430;--fg:#e6ebf1;--dim:#9aa7b4;--mut:#8f9ba7;--line:#26303d;--ink:#c8d2dc;}
-body:not(.dark) .card{background:#ffffff !important;color:#14161a !important;}body:not(.dark) .pill,body:not(.dark) .tb{background:#edf0f3 !important;color:#14161a !important;}</style>
+  .pill,.tb,.fh,.pgbtn,.anom{background:var(--bg2);color:var(--fg);}
+</style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <div>
-      <h1>Чеки и траты <span>·</span> личная аналитика</h1>
+      <h1>Аналитика покупок <span>X5</span></h1>
       <div class="sub" id="subtitle"></div>
     </div>
     <div style="margin-left:auto;display:flex;gap:10px;align-items:center">
       <div class="pill"><span class="dot"></span><span id="src"></span></div>
-      <button id="themeBtn" class="pill" style="cursor:pointer" title="Сменить тему">☀︎ / ☾</button>
     </div>
   </header>
   <nav id="dashnav" style="display:flex;gap:4px;flex-wrap:wrap;margin:-14px 0 18px;position:sticky;top:-8px;z-index:20;
               background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line)">
     <a href="#kpis" class="navlink">Обзор</a>
-    <a href="#sec-spend" class="navlink">Траты</a>
+    <a href="#sec-spend" class="navlink">Расходы</a>
     <a href="#sec-behave" class="navlink">Поведение</a>
     <a href="#sec-prices" class="navlink">Цены</a>
     <a href="#sec-insights" class="navlink">Наблюдения</a>
@@ -149,32 +135,32 @@ body:not(.dark) .card{background:#ffffff !important;color:#14161a !important;}bo
   <div class="kpis" id="kpis"></div>
 
   <div class="filters">
-    <input id="q" placeholder="Поиск по товару или магазину…">
+    <input id="q" placeholder="Поиск по товарам и магазинам…">
     <select id="month"></select>
     <select id="cat"></select>
-    <button class="pill" id="reset" style="cursor:pointer">Сбросить</button>
-    <button class="pill" id="csv" style="cursor:pointer">Экспорт CSV</button>
+    <button class="pill" id="reset" style="cursor:pointer">Сбросить фильтры</button>
+    <button class="pill" id="csv" style="cursor:pointer">Выгрузка CSV</button>
   </div>
 
   <div id="emptybox" style="display:none;text-align:center;padding:36px 20px;color:var(--mut);margin-bottom:14px">
-    <div style="font-size:15px;color:var(--fg);margin-bottom:6px">Ничего не найдено</div>
-    Под выбранные фильтры не попал ни один чек. Попробуйте смягчить условия или
-    <button class="pill" id="emptyreset" style="cursor:pointer;margin-left:6px">сбросить фильтры</button>
+    <div style="font-size:15px;color:var(--fg);margin-bottom:6px">Данные не найдены</div>
+    По заданным условиям отбора чеки не обнаружены. Измените параметры фильтрации или
+    <button class="pill" id="emptyreset" style="cursor:pointer;margin-left:6px">сбросить условия</button>
   </div>
   <div id="afbox" style="display:none;flex-wrap:wrap;gap:7px;margin:-8px 0 12px;align-items:center">
-    <span style="font-size:11px;color:var(--mut)">фильтры:</span>
+    <span style="font-size:11px;color:var(--mut)">активные фильтры:</span>
     <span id="afchips" style="display:contents"></span>
   </div>
 
   <div class="grid g2" style="margin-bottom:14px">
     <div class="card">
-      <h2 id="sec-spend">Траты по месяцам</h2>
+      <h2 id="sec-spend">Расходы по месяцам</h2>
       <div class="hint">сумма чеков за месяц, ₽</div>
       <div id="ch-month"></div>
     </div>
     <div class="card">
-      <h2>Категории</h2>
-      <div class="hint">доля в расходах, клик — фильтр</div>
+      <h2>Категории расходов</h2>
+      <div class="hint">доля в структуре расходов, клик — фильтрация</div>
       <div id="ch-cat" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"></div>
     </div>
   </div>
@@ -182,17 +168,17 @@ body:not(.dark) .card{background:#ffffff !important;color:#14161a !important;}bo
   <div class="grid g3" style="margin-bottom:14px">
     <div class="card">
       <h2 id="sec-behave">Средний чек по месяцам</h2>
-      <div class="hint">₽ за один поход</div>
+      <div class="hint">₽ за одно посещение магазина</div>
       <div id="ch-avg"></div>
     </div>
     <div class="card">
-      <h2>Где покупаю</h2>
-      <div class="hint">по точкам / местам расчётов</div>
+      <h2>Точки покупок</h2>
+      <div class="hint">распределение по местам расчётов</div>
       <div class="hb" id="ch-place"></div>
     </div>
     <div class="card">
-      <h2>Часы покупок</h2>
-      <div class="hint">сколько чеков в каждый час</div>
+      <h2>Время покупок</h2>
+      <div class="hint">количество чеков по часам суток</div>
       <div id="ch-hours"></div>
     </div>
   </div>
@@ -200,30 +186,30 @@ body:not(.dark) .card{background:#ffffff !important;color:#14161a !important;}bo
   <div class="grid g2b" style="margin-bottom:14px">
     <div class="card">
       <h2 id="sec-prices">Динамика цены товара</h2>
-      <div class="hint">цена за единицу по датам закупок</div>
+      <div class="hint">цена за единицу по датам покупок</div>
       <select id="itemSel" style="width:100%;margin-bottom:8px"></select>
       <div id="ch-price"></div>
       <div class="hint" style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap">
-        <span>● <span style="color:var(--acc)">обычная цена</span></span>
-        <span>● <span style="color:var(--warn)">по акции</span></span>
-        <span>● <span style="color:var(--vio)">чек с оплатой баллами</span></span>
+        <span>● <span style="color:var(--acc)">регулярная цена</span></span>
+        <span>● <span style="color:var(--warn)">цена по акции</span></span>
+        <span id="lgPts">● <span style="color:var(--vio)">чек с оплатой баллами</span></span>
       </div>
     </div>
     <div class="card">
-      <h2>Инфляция по вашей корзине</h2>
-      <div class="hint">медиана по одинаковым товарам: первая vs последняя покупка (промо-исключения отброшены)</div>
+      <h2>Изменение цен по корзине</h2>
+      <div class="hint">медиана по одинаковым товарам: первая и последняя покупка (промо-позиции исключены)</div>
       <div id="infl"></div>
     </div>
   </div>
 
   <div class="grid g2" style="margin-bottom:14px">
     <div class="card">
-      <h2 id="sec-insights">Аномалии и наблюдения</h2>
-      <div class="hint">скачки цен, промо, дубли, подписки, поздние покупки</div>
+      <h2 id="sec-insights">Наблюдения и отклонения</h2>
+      <div class="hint">изменение цен, акции, повторные покупки, подписки</div>
       <div class="anom" id="anoms"></div>
     </div>
     <div class="card">
-      <h2>Топ товаров по расходам</h2>
+      <h2>Ключевые товары по расходам</h2>
       <div class="hint">за выбранный период</div>
       <div class="scroll" style="max-height:420px"><table id="topItems"><thead><tr>
         <th>Товар</th><th class="num">Кол-во</th><th class="num">Сумма</th><th class="num">Ср. цена</th>
@@ -232,8 +218,8 @@ body:not(.dark) .card{background:#ffffff !important;color:#14161a !important;}bo
   </div>
 
   <div class="card">
-    <h2 id="sec-receipts">Все чеки</h2>
-    <div class="hint">клик по строке — раскрыть позиции, клик по шапке — сортировка <span id="cnt"></span></div>
+    <h2 id="sec-receipts">Реестр чеков</h2>
+    <div class="hint">клик по строке — раскрыть позиции, клик по заголовку — сортировка <span id="cnt"></span></div>
     <div class="scroll"><table id="recs"><thead><tr>
       <th data-key="d">Дата</th><th data-key="t">Время</th><th data-key="brand">Магазин</th><th>Точка</th>
       <th class="num" data-key="n">Позиций</th><th class="num" data-key="total">Сумма</th>
@@ -249,3 +235,4 @@ body:not(.dark) .card{background:#ffffff !important;color:#14161a !important;}bo
 <script src="main.js"></script>
 </body>
 </html>
+
