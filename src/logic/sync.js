@@ -69,7 +69,9 @@ async function postHistory(page, dateFrom, dateTo, networks) {
     throw new X5AuthError(`X5 отклонил cookie (HTTP ${resp.status})`);
   if (resp.status === 429)
     throw new Error("X5 ограничил частоту запросов (HTTP 429)");
-  if (!resp.ok && ![202].includes(resp.status))
+  // 202 — «принято»: resp.ok для него истинен (2xx), так что проверяем просто !ok;
+  // редиректы (3xx) fetch следует сам, а страница логина ловится ниже по «<»
+  if (!resp.ok)
     throw new Error(`HTTP ${resp.status} от X5`);
   const text = await resp.text();
   if (resp.status >= 300 && resp.status < 400)
@@ -142,9 +144,8 @@ export async function sync({ months = 12, from, to, networks = DEFAULT_NETWORKS,
     if (onProgress) onProgress({ done: mi, total: ranges.length, month: mFrom.slice(0, 7) });
 
     // месяц: одна повторная попытка (разовые отказы X5/сети — норма), иначе падаем
-    let got = 0;
     try {
-      got = await syncMonth(db, mFrom, mTo, { networks, maxPages, delayMs, stats, log });
+      await syncMonth(db, mFrom, mTo, { networks, maxPages, delayMs, stats, log });
     } catch (e) {
       const msg = String(e && e.message || e);
       monthErrors.push(`${mFrom.slice(0, 7)}: ${msg}`);
@@ -161,7 +162,7 @@ export async function sync({ months = 12, from, to, networks = DEFAULT_NETWORKS,
       log(`месяц ${mFrom}: попытка 1 упала (${msg}), повтор через ${wait/1000} с`);
       await sleep(wait); // пауза с keepalive: не даём MV3 убить воркер
       try {
-        got = await syncMonth(db, mFrom, mTo, { networks, maxPages, delayMs, stats, log });
+        await syncMonth(db, mFrom, mTo, { networks, maxPages, delayMs, stats, log });
       } catch (e2) {
         const msg2 = String(e2 && e2.message || e2);
         monthErrors.push(`${mFrom.slice(0, 7)}: ${msg2}`);
@@ -173,7 +174,6 @@ export async function sync({ months = 12, from, to, networks = DEFAULT_NETWORKS,
         log(`месяц ${mFrom}..${mTo} не загрузился: ${msg2}`);
       }
     }
-    void got;
   }
   if (onProgress) onProgress({ done: ranges.length, total: ranges.length, month: "готово" });
 

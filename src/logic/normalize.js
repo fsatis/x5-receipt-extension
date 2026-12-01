@@ -6,7 +6,7 @@
 
 
 
-export const LOGIC_VERSION = "x5-2026-12-01-cat23";
+export const LOGIC_VERSION = "x5-2026-12-02-cat23-markers";
 
 export const NETWORK_BRANDS = { D: "Пятёрочка", S: "Перекрёсток", VK: "Виктория", SL: "Слата", VP: "Впрок" };
 
@@ -21,6 +21,10 @@ export const DEFAULT_NETWORKS = "D,S,VK,SL,VP";
 // Порт categorize.py из документа классификации (порядок строк идентичен;  -> lookahead, т.к. в JS \b
 
 // не видит кириллицу). Вход lowercased + ё->е + ъ->ь + схлопывание пробелов (как norm() в документе).
+
+// Правила прекомпилированы один раз: category() зовётся для каждой позиции на каждой загрузке
+
+// дашборда (buildData пересчитывает категории), и new RegExp на каждый вызов там заметен.
 
 const RULES = [
 
@@ -144,17 +148,31 @@ const RULES = [
 
 
 
-const MARKERS = /^\s*(?:\[[^\]]{1,6}\]\s*|дп\s+|тм\s+|м\+?\s+)+/i;
+// прекомпиляция правил: category() зовётся для каждой позиции на каждой загрузке дашборда
+
+// (buildData пересчитывает категории), и new RegExp на каждый вызов — лишняя работа
+
+const RULES_COMPILED = RULES.map(([pat, cat]) => [new RegExp(pat), cat]);
+
+
+
+const MARKERS = /^\s*(?:\[[^\]]{1,6}\]\s*|дп\s+|тм\s+|м\+?\s+|к\.ц\.\s*)+/i;
 
 
 
 export function category(name) {
 
-  const s = (name || "").toLowerCase().replaceAll("ё", "е").replaceAll("ъ", "ь").replace(/[\u00a0\s]+/g, " ").trim();
+  const s = (name || "").toLowerCase().replaceAll("ё", "е").replaceAll("ъ", "ь").replace(/[\u00a0\s]+/g, " ").trim()
 
-  for (const [pat, cat] of RULES) if (new RegExp(pat).test(s)) return cat;
-  return "Прочее";
+    // маркеры СТМ («[М+] …», «ДП …», «ТМ …», «К.Ц. …») ломают якорные (^) правила: без срезания
 
+    // «ТМ Кофе Jacobs» и «К.Ц.Печень говяжья» улетали в «Прочее». normName() их уже срезал —
+
+    // теперь категоризация видит то же имя, что и группировка серий цен
+
+    .replace(MARKERS, "");
+
+  for (const [re, cat] of RULES_COMPILED) if (re.test(s)) return cat;
   return "Прочее";
 
 }
@@ -311,6 +329,26 @@ export function normalize(r) {
 
 
 
+  // оплата картой/наличными — по названиям платежей X5. «Оплата картой лояльности» (код 3208)
+
+  // — это баллы: их рублёвый эквивалент уже учтён в pointsPaid, в card не считаем
+
+  const payName = (p) => String(p.name || "").toLowerCase();
+
+  const card = Math.round((r.payments || [])
+
+    .filter((p) => /карт/.test(payName(p)) && !/лояльност/.test(payName(p)))
+
+    .reduce((s, p) => s + Math.abs(toNum(p.value) || 0), 0) * 100) / 100 || null;
+
+  const cash = Math.round((r.payments || [])
+
+    .filter((p) => /^нал/.test(payName(p)))
+
+    .reduce((s, p) => s + Math.abs(toNum(p.value) || 0), 0) * 100) / 100 || null;
+
+
+
   // баллы в ответе X5 в 10 раз крупнее рубля
 
   let bonus = 0, bonusSpent = 0;
@@ -336,6 +374,8 @@ export function normalize(r) {
     id: "x5:" + x5id,
 
     bonus, bonusSpent, pointsPaid, x5Id: x5id,
+
+    cash, card,
 
     source: "x5-club", receiptDate: date, receiptTime: time,
 

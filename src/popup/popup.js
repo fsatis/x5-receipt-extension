@@ -40,10 +40,12 @@ function setMode(m) {
 
 async function probeAuth() {
   // быстрый запрос первой страницы истории: при мёртвой сессии X5 ответит
-  // 202+redirect на /auth — check() бросит X5AuthError, и это честный «fail»
+  // 202+redirect на /auth — check() бросит X5AuthError, и это честный «fail».
+  // Раньше сюда возвращался "ok" при любом ответе sendMessage (отказ — только
+  // reject), т.е. статус не отражал реальность: смотрим ещё и на флаг ok
   try {
-    await chrome.runtime.sendMessage({ type: "check" });
-    return "ok";
+    const r = await chrome.runtime.sendMessage({ type: "check" });
+    return r && r.ok ? "ok" : "fail";
   } catch (e) {
     return "fail";
   }
@@ -68,7 +70,10 @@ function showProgress(p) {
   const mName = { "01": "январь", "02": "февраль", "03": "март", "04": "апрель",
     "05": "май", "06": "июнь", "07": "июль", "08": "август", "09": "сентябрь",
     "10": "октябрь", "11": "ноябрь", "12": "декабрь" }[mm] || p.month;
-  $("hint").textContent = `месяц ${p.done} из ${p.total} · ${mName} ${yy || ""}`.trim();
+  // стартовый шаг (month="…") — это ещё не «месяц 0 из 12», а подготовка запросов
+  $("hint").textContent = mName && mName !== "…"
+    ? `месяц ${p.done} из ${p.total} · ${mName} ${yy || ""}`.trim()
+    : "подготовка…";
 }
 
 function stale(p) {
@@ -139,22 +144,30 @@ $("sync").addEventListener("click", async () => {
   $("sync").disabled = true;
   setStatus("обновляю…");
   markHint(false); // на время прогона серая подсказка не нужна — есть статус и прогресс
-  // глубина истории — общая с настройками (и с автообновлением)
-  const months = Math.max(1, Math.min(60,
-    Number((await chrome.storage.local.get("months")).months) || 12));
-  showProgress({ done: 0, total: months, month: "…" });
-  const r = await chrome.runtime.sendMessage({ type: "sync", months, openDashboard: true });
-  showProgress(null);
-  $("sync").disabled = false;
-  if (r.ok && !r.res.partial)
-    // результат действия — не «готово»: юзер должен видеть, ЧТО произошло.
-    // «готово» перепишет refresh(), но только при следующем открытии попапа
-    setStatus(`данные обновлены: всего ${r.res.total} — дашборд открыт в новой вкладке`);
-  else if (r.ok && r.res.total > 0) // частичный успех: что-то загрузили, но часть месяцев упала
-    setStatus(`частично: +${r.res.new} новых, всего ${r.res.total}. ${r.res.error}`, true);
-  else // полный провал: ничего не загрузилось — показываем ошибку как есть
-    setStatus(r.ok ? r.res.error : r.error, true);
-  await refresh(true); // счётчик и время обновить, статус-результат действия не трогать
+  try {
+    // глубина истории — общая с настройками (и с автообновлением)
+    const months = Math.max(1, Math.min(60,
+      Number((await chrome.storage.local.get("months")).months) || 12));
+    showProgress({ done: 0, total: months, month: "…" });
+    const r = await chrome.runtime.sendMessage({ type: "sync", months, openDashboard: true });
+    if (r.ok && !r.res.partial)
+      // результат действия — не «готово»: юзер должен видеть, ЧТО произошло.
+      // «готово» перепишет refresh(), но только при следующем открытии попапа
+      setStatus(`данные обновлены: всего ${r.res.total} — дашборд открыт в новой вкладке`);
+    else if (r.ok && r.res.total > 0) // частичный успех: что-то загрузили, но часть месяцев упала
+      setStatus(`частично: +${r.res.new} новых, всего ${r.res.total}. ${r.res.error}`, true);
+    else // полный провал: ничего не загрузилось — показываем ошибку как есть
+      setStatus(r.ok ? r.res.error : r.error, true);
+    await refresh(true); // счётчик и время обновить, статус-результат действия не трогать
+  } catch (e) {
+    // фон недоступен (перезагрузка расширения и т.п.): без этого статус
+    // навсегда залипал бы на «обновляю…» с заблокированной кнопкой
+    setStatus(`не удалось запустить синк: ${String(e && e.message || e)}`, true);
+    showProgress(null);
+    markHint(true);
+  } finally {
+    $("sync").disabled = false;
+  }
 });
 
 $("dash").addEventListener("click", () =>

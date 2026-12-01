@@ -12,13 +12,6 @@ if (!DATA || !DATA.receipts) { const c = document.getElementById('cnt'); if (c) 
 
 
 
-
-
-
-
-
-
-
 const C = {acc:'#5eead4', acc2:'#60a5fa', warn:'#fbbf24', bad:'#f87171', ok:'#34d399', vio:'#a78bfa',
            pal: ['#56b4e9','#e69f00','#009e73','#f0e442','#0072b2','#d55e00','#cc79a7','#2dd4bf','#a78bfa','#f87171','#fbbf24','#34d399','#60a5fa','#fb923c','#22d3ee','#e879f9','#94a3b8']};
 const money = v => (v>=1000 ? Math.round(v).toLocaleString('ru-RU') : v.toFixed(2).replace('.',',')) + ' ₽';
@@ -30,8 +23,10 @@ const med = a => { if(!a.length) return 0; const b=[...a].sort((x,y)=>x-y); cons
 const plural = (n, f) => { const a=Math.abs(n)%100, b=a%10;
   return a>10&&a<20 ? f[2] : b>1&&b<5 ? f[1] : b===1 ? f[0] : f[2]; };
 const MON = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
-function niceNum(v, ceil) {
+// сезонная категория для infl(): объявлена на уровне модуля — раньше сидела ВНУТРИ niceNum(),
+// а использовалась в infl(), и любой запуск сезонной ветки падал бы ReferenceError
 const CAT_W = new Set(['Овощи, фрукты, грибы']);
+function niceNum(v, ceil) {
   // красивый шаг/потолок для подписей оси: 1-2-5*10^n (ceil=true — округление вверх)
   if (!isFinite(v) || v <= 0) return 1;
   const mag = Math.pow(10, Math.floor(Math.log10(v)));
@@ -94,11 +89,14 @@ function kpis(rs, its){
   const n = rs.length;
   const big = rs.reduce((a,r)=>r.total>a.total?r:a, rs[0]||{total:0});
   const days = new Set(rs.map(r=>r.d)).size || 1;
+  // месяцы в ТЕКУЩЕЙ ВЫБОРКЕ, а не во всём периоде: раньше при фильтре «январь»
+  // KPI делил январские чеки на 12 месяцев и показывал «0,4 чеков в месяц»
+  const monSel = new Set(rs.map(r=>r.m)).size || 1;
   const st = DATA.stats || {};
   const arr = [
     ['Расходы', money0(sum), `${n} ${plural(n,['чек','чека','чеков'])} · ${its.length} ${plural(its.length,['позиция','позиции','позиций'])}`],
     ['Средний чек', money0(n?sum/n:0), `максимум ${money0(big.total)} · ${ruDate(big.d)}`],
-    ['Чеков в месяц', num(n/(DATA.months.length||1),1), `за ${DATA.months.length} мес. периода`],
+    ['Чеков в месяц', num(n/monSel,1), `за ${monSel} ${plural(monSel,['месяц','месяца','месяцев'])} в выборке`],
     ['Покупок в день', num(n/days,2), `в ${days} ${plural(days,['день','дня','дней'])} с покупками`],
   ];
   if (st.bonus > 0)
@@ -172,15 +170,18 @@ function catChart(rs, receiptTotal){
   its.forEach(i=>agg[i.c]=(agg[i.c]||0)+i.t);
   // топ-8 + «Прочее»: 18 секторов нечитаемы, мелкие (<1%) сливаются в радугу
   let rows = Object.entries(agg).sort((a,b)=>b[1]-a[1]);
+  let aggRow = null;
   if (rows.length > 8){
     const rest = rows.slice(8).reduce((s,[,v])=>s+v,0);
-    rows = rows.slice(0,8).concat([['Другие · ' + (rows.length-8) + ' кат.', rest]]);
+    aggRow = ['Другие · ' + (rows.length-8) + ' кат.', rest];
+    rows = rows.slice(0,8);
   }
-  const total = rows.reduce((s,[,v])=>s+v,0) || 1;
+  const total = (rows.reduce((s,[,v])=>s+v,0) + (aggRow ? aggRow[1] : 0)) || 1;
   const size=168, r=62, cx=size/2, cy=size/2, C2=2*Math.PI*r;
   const svg = el('svg',{viewBox:`0 0 ${size} ${size}`,width:size,height:size,style:'flex:none;width:168px'});
   let off=0;
-  rows.forEach(([k,v],i)=>{
+  const drawRows = aggRow ? [...rows, aggRow] : rows;  // пирог рисует и сводный сектор «Другие»
+  drawRows.forEach(([k,v],i)=>{
     const frac=v/total;
     const c = el('circle',{cx,cy,r,fill:'none',stroke:C.pal[(i*3+1)%C.pal.length],'stroke-width':26,
       'stroke-dasharray':`${Math.max(frac*C2-1.5,0.4)} ${C2}`,'stroke-dashoffset':-off,transform:`rotate(-90 ${cx} ${cy})`});
@@ -198,8 +199,14 @@ function catChart(rs, receiptTotal){
   lg.innerHTML = rows.map(([k,v],i)=>`<div class="lgrow ${state.cat===k?'on':''}" data-cat="${esc(k)}">
      <span class="sw" style="background:${C.pal[(i*3+1)%C.pal.length]}"></span>
      <span class="lgname">${esc(k)}</span>
-     <span class="lgval">${num(v/total*100,1)}% · ${Math.round(v)} ₽</span></div>`).join('');
-  lg.querySelectorAll('.lgrow').forEach(e=>e.onclick=()=>{
+     <span class="lgval">${num(v/total*100,1)}% · ${Math.round(v)} ₽</span></div>`).join('')
+    // строка «Другие · N кат.» — сводная, фильтровать по ней нельзя (категории такой нет):
+    // раньше клик включал пустой фильтр и дашборд показывал «Данные не найдены»
+    + (aggRow?`<div class="lgrow" style="cursor:default;opacity:.75" title="Сводная строка мелких категорий — фильтр по ней недоступен">
+     <span class="sw" style="background:${C.pal[(rows.length*3+1)%C.pal.length]}"></span>
+     <span class="lgname">${esc(aggRow[0])}</span>
+     <span class="lgval">${num(aggRow[1]/total*100,1)}% · ${Math.round(aggRow[1])} ₽</span></div>`:'');
+  lg.querySelectorAll('.lgrow[data-cat]').forEach(e=>e.onclick=()=>{
     state.cat = state.cat===e.dataset.cat ? 'all' : e.dataset.cat;
     document.getElementById('cat').value = state.cat; render();
   });
@@ -344,16 +351,19 @@ function infl(rs){
       <div><div class="kpi" style="padding:10px 14px"><div class="l">Подорожали</div>
         <div class="v" style="font-size:20px">${inflated.length}<span style="font-size:12px;color:var(--mut)"> / ${diffs.length}</span></div></div></div>
       <div><div class="kpi" style="padding:10px 14px"><div class="l">Подешевели</div>
-        <div class="v" style="font-size:20px;color:C.ok">${defl.length}</div></div></div>
+        <div class="v" style="font-size:20px;color:${C.ok}">${defl.length}</div></div></div>
     </div>
     <div class="scroll" style="max-height:230px"><table><thead><tr>
       <th>Товар</th><th>Период</th><th class="num">Было</th><th class="num">Стало</th>
       <th class="num" id="inflSort" style="cursor:pointer" title="сортировка по изменению">Δ ${state.infDir===1?'▲':'▼'}</th></tr></thead><tbody>
-      ${diffs.slice(0,14).map(d=>`<tr title="сравнение первой и последней покупки · покупок: ${d.q}"><td style="font-size:12px">${esc(d.name)}<span class="cat-tag">${d.q}×</span></td>
+      ${diffs.length ? diffs.slice(0,14).map(d=>`<tr title="сравнение первой и последней покупки · покупок: ${d.q}"><td style="font-size:12px">${esc(d.name)}<span class="cat-tag">${d.q}×</span></td>
         <td style="font-size:11px;color:var(--mut);white-space:nowrap">${ruDate(d.from)} → ${ruDate(d.to)}</td>
         <td class="num" style="color:var(--mut)">${num(d.pa,2)}</td>
         <td class="num">${num(d.pb,2)}</td>
-        <td class="num" style="color:${d.pct>0?C.bad:C.ok}">${d.pct>0?'+':''}${num(d.pct,0)}%</td></tr>`).join('')}
+        <td class="num" style="color:${d.pct>0?C.bad:C.ok}">${d.pct>0?'+':''}${num(d.pct,0)}%</td></tr>`).join('')
+        // пустая выборка (например, после фильтра по категории без повторных покупок):
+        // пустая таблица без объяснения выглядит как сломанный блок
+        : '<tr><td colspan="5" class="muted">Нет товаров с повторными покупками по заданному фильтру — сравнивать нечего</td></tr>'}
       </tbody></table></div>`;
   document.getElementById('inflSort').onclick = () => { state.infDir *= -1; infl(filtered()); };
 }
@@ -435,8 +445,10 @@ function receiptsTable(rs){
         <span class="nm">${esc(i.n)}<span class="cat-tag">${esc(i.c)}</span></span>
         <span class="qt">${i.q%1?i.q.toFixed(3):i.q} × ${i.p!=null?num(i.p,2):'—'}${(i.pr&&i.p&&i.pr>i.p+0.001)?` <s style="color:var(--dim)">${num(i.pr,2)}</s>`:''}</span>
         <span class="pr">${num(i.t,2)}</span></div>`).join('');
+  const pays = [r.card?`карта ${num(r.card,2)}`:'', r.cash?`нал. ${num(r.cash,2)}`:'', (r.ppaid||0)>0?`баллы ${num(r.ppaid,2)}`:'']
+      .filter(Boolean).join(', ');  // card/cash заполняются normalize() из payments X5, баллы — из pointsPaid
     return head + `<tr><td colspan="6" style="padding:0 8px 10px 8px"><div class="items">${rows}
-      <div class="muted" style="margin-top:8px;font-size:11px">ФД ${r.fd||'—'} · ФПД ${r.fpd||'—'} · ИНН ${r.inn||'—'} · оплата: ${r.card?`карта ${num(r.card,2)}`:''}${r.cash?` нал. ${num(r.cash,2)}`:''}</div></div></td></tr>`;
+      <div class="muted" style="margin-top:8px;font-size:11px">ФД ${r.fd||'—'} · ФПД ${r.fpd||'—'} · оплата: ${pays||'—'}</div></div></td></tr>`;
   }).join('');
   tb.querySelectorAll('tr.rec').forEach(tr=>tr.onclick=()=>{
     const id=tr.dataset.id;
@@ -447,8 +459,12 @@ function receiptsTable(rs){
 
 /* ---------- экспорт CSV (с учётом фильтров и сортировки) ---------- */
 function csvNum(v){ return v==null || v==='' ? '' : String(v).replace('.', ','); }
+// текстовые ячейки: защита от Excel-формул (OWASP CSV Injection) — =,+,-,@ в начале
+// строки Excel исполняет как формулу; названия товаров приходят из внешнего ответа X5.
+// Числа идут через csvNum — их не трогаем, чтобы не ломать форматы
 function csvCell(v){
   v = v==null ? '' : String(v);
+  if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
   return /[",;\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v;
 }
 function csvExport(){
@@ -554,7 +570,7 @@ function boot(){
   cSel.parentNode.insertBefore(chips, cSel.nextSibling);
   const paint=()=>chips.querySelectorAll('.chip').forEach(b=>{
     const active = (b.dataset.days==='' && !state.days) || (b.dataset.days!=='' && state.days===+b.dataset.days);
-    b.style.background = active ? 'C.acc' : ''; b.style.color = active ? '#06251f' : '';});
+    b.style.background = active ? C.acc : ''; b.style.color = active ? '#06251f' : '';});
   chips.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
     state.days = b.dataset.days==='' ? null : +b.dataset.days; paint(); render();});
   paint();
@@ -590,6 +606,3 @@ __X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); cons
   targets.forEach(t => spy.observe(t));
 })();
 })();
-
-
-
