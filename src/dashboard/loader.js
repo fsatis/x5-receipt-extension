@@ -4,8 +4,9 @@ import { loadAll } from "../logic/sync.js";
 import { category } from "../logic/normalize.js";
 import { getMeta } from "../logic/store.js";
 
-const MONTHS = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
-
+// Хелперы ниже (money/ruDate/plural/med) намеренно дублируются с main.js:
+// template.html должен оставаться самодостаточным (его вставляют и этот загрузчик,
+// и ПК-проект), поэтому общего модуля для него без сборщика не бывает.
 function money(v) {
   return (v ?? 0).toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₽";
 }

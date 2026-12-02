@@ -11,9 +11,11 @@ if (!DATA || !DATA.receipts) { const c = document.getElementById('cnt'); if (c) 
 
 
 
-const C = {acc:'#5eead4', acc2:'#60a5fa', warn:'#fbbf24', bad:'#f87171', ok:'#34d399', vio:'#a78bfa',
-           pal: ['#56b4e9','#e69f00','#009e73','#f0e442','#0072b2','#d55e00','#cc79a7','#2dd4bf','#a78bfa','#f87171','#fbbf24','#34d399','#60a5fa','#fb923c','#22d3ee','#e879f9','#94a3b8']};
-const money = v => (v>=1000 ? Math.round(v).toLocaleString('ru-RU') : v.toFixed(2).replace('.',',')) + ' ₽';
+// Тело шаблона (template.html, общий с ПК-проектом): хелперы → состояние и фильтры →
+// KPI → графики → инфляция → аномалии → таблицы → CSV → render()/boot().
+// Палитра — только для пончика категорий и его легенды; акценты и статусы дашборда
+// живут в CSS-переменных (--acc, --bad, --ok), поэтому в объекте нет мёртвых ключей.
+const C = {pal: ['#56b4e9','#e69f00','#009e73','#f0e442','#0072b2','#d55e00','#cc79a7','#2dd4bf','#a78bfa','#f87171','#fbbf24','#34d399','#60a5fa','#fb923c','#22d3ee','#e879f9','#94a3b8']};
 const money0 = v => Math.round(v).toLocaleString('ru-RU') + ' ₽';
 const num = (v,d=0) => Number(v).toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
 const ruDate = s => s ? s.split('-').reverse().join('.') : '';
@@ -166,9 +168,8 @@ function monthChart(rs){
 }
 
 /* ---------- пончик категорий ---------- */
-function catChart(rs, receiptTotal){
+function catChart(rs, its, receiptTotal){
   const host = document.getElementById('ch-cat'); host.innerHTML='';
-  const its = itemsOf(rs);
   const agg = {};
   its.forEach(i=>agg[i.c]=(agg[i.c]||0)+i.t);
   // топ-8 + «Прочее»: 18 секторов нечитаемы, мелкие (<1%) сливаются в радугу
@@ -325,9 +326,8 @@ function priceChart(){
 }
 
 /* ---------- инфляция ---------- */
-function infl(rs){
+function infl(rs, its){
   const host=document.getElementById('infl');
-  const its=itemsOf(rs);
   const by={}; its.forEach(i=>{(by[i.norm]=by[i.norm]||[]).push(i);});
   const diffs=[];
   Object.entries(by).forEach(([k,v])=>{
@@ -367,7 +367,11 @@ function infl(rs){
         // пустая таблица без объяснения выглядит как сломанный блок
         : '<tr><td colspan="5" class="muted">Нет товаров с повторными покупками по заданному фильтру — сравнивать нечего</td></tr>'}
       </tbody></table></div>`;
-  document.getElementById('inflSort').onclick = () => { state.infDir *= -1; infl(filtered()); };
+  document.getElementById('inflSort').onclick = () => {
+    state.infDir *= -1;
+    // пересчитываем только инфляцию: таблица чеков и графики остаются как есть
+    const cur = filtered(); infl(cur, itemsOf(cur));
+  };
 }
 /* ---------- аномалии ---------- */
 // inline SVG (Lucide-стиль) вместо эмодзи: шрифты эмодзи пляшут по ОС
@@ -393,9 +397,9 @@ function anoms(){
 }
 
 /* ---------- топ товаров ---------- */
-function topItems(rs){
+function topItems(rs, its){
   const tb=document.querySelector('#topItems tbody');
-  const its=itemsOf(rs), agg={};
+  const agg={};
   its.forEach(i=>{const k=i.norm; (agg[k]=agg[k]||{n:i.n,q:0,s:0,c:i.c}).q+=i.q; agg[k].s+=i.t;});
   const rows=Object.entries(agg).sort((a,b)=>b[1].s-a[1].s).slice(0,40);
   tb.innerHTML = rows.map(([k,v])=>`<tr class="toprow" data-norm="${esc(k)}" title="Нажмите, чтобы открыть график цены товара">
@@ -430,7 +434,7 @@ function receiptsTable(rs){
     `— показано ${slice.length} из ${rs.length} (всего в базе ${DATA.receipts.length})${nav}`;
   document.querySelectorAll('#cnt .pgbtn').forEach(b=>b.onclick=()=>{
     state.page += b.dataset.pg==='next'?1:-1;
-    pageKeep = true; render();
+    render({keepPage:true}); // страницу не сбрасываем
   });
   tb.innerHTML = slice.map(r=>{
     const open = state.open.has(r.id);
@@ -506,7 +510,24 @@ function paintSort(){
   });
 }
 
-let pageKeep = false; // true только когда render вызван из пагинации
+/* пресеты периода: подсветка активного чипа (30д / 90д / год / весь период) */
+function paintChips(){
+  document.querySelectorAll('.chips .chip').forEach(b=>{
+    const active = (b.dataset.days==='' && !state.days) || (b.dataset.days!=='' && state.days===+b.dataset.days);
+    b.style.background = active ? 'var(--acc)' : ''; b.style.color = active ? '#fff' : '';
+  });
+}
+/* сброс условий: одна функция для кнопки в шапке и «сбросить условия» в пустой
+   выборке — раньше они разошлись (пустая кнопка не трогала пресет периода,
+   а шапка не обновляла подсветку чипов) */
+function resetFilters(){
+  state.q=''; state.month='all'; state.cat='all'; state.days=null; state.page=1;
+  document.getElementById('q').value='';
+  document.getElementById('month').value='all';
+  document.getElementById('cat').value='all';
+  paintChips();
+  render();
+}
 function renderActiveFilters(){
   const box=document.getElementById('afbox'), chips=document.getElementById('afchips');
   const list=[];
@@ -521,24 +542,20 @@ function renderActiveFilters(){
     if (k==='q'){state.q=''; document.getElementById('q').value='';}
     if (k==='month'){state.month='all'; document.getElementById('month').value='all';}
     if (k==='cat'){state.cat='all'; document.getElementById('cat').value='all';}
-    state.page=1; render();
+    render(); // смена фильтра — на первую страницу (см. render)
   });
 }
-function render(){
+// keepPage=true — вызов из пагинации таблицы: страницу не сбрасываем
+function render({keepPage=false}={}){
   renderActiveFilters();
-  if (!pageKeep) state.page = 1; // смена фильтров/сортировки — на первую страницу
-  pageKeep = false;
-  const rs = filtered(), its = itemsOf(rs);
+  if (!keepPage) state.page = 1; // смена фильтров/сортировки — на первую страницу
+  const rs = filtered(), its = itemsOf(rs); // позиции считаем один раз и раздаём ниже
   document.getElementById('emptybox').style.display = rs.length? 'none':'block';
-  document.getElementById('emptyreset').onclick = ()=>{
-    state.q='';state.month='all';state.cat='all';
-    document.getElementById('q').value=''; document.getElementById('month').value='all';
-    document.getElementById('cat').value='all'; state.page=1; render();
-  };
+  document.getElementById('emptyreset').onclick = resetFilters;
   kpis(rs, its);
-  monthChart(rs); catChart(rs, rs.reduce((a,r)=>a+r.total,0)); avgChart(rs); placeChart(rs); hoursChart(rs);
-  topItems(rs); receiptsTable(rs);
-  infl(rs);
+  monthChart(rs); catChart(rs, its, rs.reduce((a,r)=>a+r.total,0)); avgChart(rs); placeChart(rs); hoursChart(rs);
+  topItems(rs, its); receiptsTable(rs);
+  infl(rs, its);
 }
 function boot(){
   if (!DATA || !DATA.receipts || !DATA.period) return; // данные ещё не доехали — setInterval повторит boot()
@@ -562,7 +579,7 @@ function boot(){
   let qTimer=null;
   document.getElementById('q').oninput=e=>{
     clearTimeout(qTimer);
-    qTimer=setTimeout(()=>{state.q=e.target.value; state.page=1; render();},160);
+    qTimer=setTimeout(()=>{state.q=e.target.value; render();},160); // render сбрасывает страницу
   };
   // пресеты периода: 30д / 90д / год / всё
   const chips=document.createElement('div');
@@ -570,15 +587,10 @@ function boot(){
   chips.innerHTML = [[30,'30 дней'],[90,'90 дней'],[365,'год'],[null,'весь период']]
     .map(([d,label])=>`<button class="ghost chip" data-days="${d??''}" style="width:auto;padding:5px 12px;margin:0;font-size:12px">${label}</button>`).join('');
   cSel.parentNode.insertBefore(chips, cSel.nextSibling);
-  const paint=()=>chips.querySelectorAll('.chip').forEach(b=>{
-    const active = (b.dataset.days==='' && !state.days) || (b.dataset.days!=='' && state.days===+b.dataset.days);
-    b.style.background = active ? 'var(--acc)' : ''; b.style.color = active ? '#fff' : '';});
   chips.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
-    state.days = b.dataset.days==='' ? null : +b.dataset.days; paint(); render();});
-  paint();
-  document.getElementById('reset').onclick=()=>{
-    state.q='';state.month='all';state.cat='all';state.days=null;
-    document.getElementById('q').value='';mSel.value='all';cSel.value='all';render();};
+    state.days = b.dataset.days==='' ? null : +b.dataset.days; paintChips(); render();});
+  paintChips();
+  document.getElementById('reset').onclick=resetFilters;
   document.getElementById('csv').onclick=csvExport;
   document.querySelectorAll('#recs thead th[data-key]').forEach(th=>{
     th.onclick=()=>{

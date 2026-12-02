@@ -5,6 +5,8 @@ node_modules/
 .release/
 Thumbs.db
 .DS_Store
+# dev-стенд (build_dev.mjs): фикстура может содержать личные чеки — в git не идёт
+dev/
 src/dashboard/data-inline.json
 *.inline.json
 *.receipt-export.json

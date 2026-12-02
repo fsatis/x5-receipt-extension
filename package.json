@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node tests/run_tests.js",
     "fixture": "node tests/make_fixture.js",
-    "pack": "node tests/pack.js"
+    "pack": "node tests/pack.js",
+    "dev": "node scripts/build_dev.mjs"
   },
   "dependencies": {
     "turbo-stream": "2.4.1"
