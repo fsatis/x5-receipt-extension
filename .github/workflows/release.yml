@@ -1,0 +1,36 @@
+# Автоматический релиз: при изменении manifest.json на main создаётся GitHub Release
+# с тегом v<версия из manifest.json> и текстом из .github/release-body.md.
+# Если релиз с таким тегом уже существует — шаг пропускается (идемпотентно).
+name: Release
+on:
+  push:
+    branches: [main]
+    paths: ['manifest.json']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: ver
+        run: echo "version=$(jq -r .version manifest.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Create release if missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="v${{ steps.ver.outputs.version }}"
+          if gh release view "$V" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Релиз $V уже существует — пропускаю."
+            exit 0
+          fi
+          BODY=".github/release-body.md"
+          [ -f "$BODY" ] || BODY=/dev/null
+          gh release create "$V" \
+            --target "$GITHUB_SHA" \
+            --title "$V" \
+            --notes-file "$BODY" \
+            -R "$GITHUB_REPOSITORY"
+          echo "Релиз $V создан."
