@@ -69,6 +69,12 @@ h1 span{color:var(--acc)}
 .card .hint{color:var(--dim);font-size:12px;margin-bottom:10px}
 
 svg{display:block;width:100%;height:auto;overflow:visible}
+/* горизонтальный скролл графика «Расходы по месяцам»: месяцы не сжимаем,
+   а прокручиваем — подписи остаются читаемыми */
+.chscroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.chscroll::-webkit-scrollbar{height:8px}
+.chscroll::-webkit-scrollbar-track{background:transparent}
+.chscroll::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
 .axis{stroke:var(--line2);stroke-width:1}
 .tick{fill:var(--dim);font-size:11px;font-family:var(--mono)}
 .bar{transition:opacity .15s}.bar:hover{opacity:.75}
@@ -212,8 +218,8 @@ body.data-missing #errbox{display:flex}
     <a href="#sec-spend" class="navlink">Расходы</a>
     <a href="#sec-behave" class="navlink">Поведение</a>
     <a href="#sec-prices" class="navlink">Цены</a>
-    <a href="#sec-insights" class="navlink">Наблюдения</a>
     <a href="#sec-receipts" class="navlink">Чеки</a>
+    <a href="#sec-insights" class="navlink">Наблюдения</a>
   </nav>
 
   <div id="skeleton" aria-hidden="true">
@@ -305,11 +311,6 @@ body.data-missing #errbox{display:flex}
   </div>
 
   <div class="card" style="margin-bottom:14px">
-    <h2 id="sec-insights">Наблюдения и отклонения</h2>
-    <div class="hint">изменения цен, акции, дубли чеков, оплата баллами</div>
-    <div class="anom" id="anoms"></div>
-  </div>
-  <div class="card" style="margin-bottom:14px">
     <h2>Ключевые товары по расходам</h2>
     <div class="hint">за выбранный период</div>
     <div class="scroll" style="max-height:420px"><table id="topItems"><thead><tr>
@@ -317,13 +318,19 @@ body.data-missing #errbox{display:flex}
     </tr></thead><tbody></tbody></table></div>
   </div>
 
-  <div class="card">
+  <div class="card" style="margin-bottom:14px">
     <h2 id="sec-receipts">Реестр чеков</h2>
     <div class="hint">нажатие на строку — состав чека, на заголовок — сортировка <span id="cnt"></span></div>
     <div class="scroll"><table id="recs"><thead><tr>
       <th data-key="d">Дата</th><th data-key="t">Время</th><th data-key="brand">Магазин</th><th>Точка</th>
       <th class="num" data-key="n">Позиций</th><th class="num" data-key="total">Сумма</th>
     </tr></thead><tbody></tbody></table></div>
+  </div>
+
+  <div class="card">
+    <h2 id="sec-insights">Наблюдения и отклонения</h2>
+    <div class="hint">изменения цен, акции, дубли чеков, оплата баллами</div>
+    <div class="anom" id="anoms"></div>
   </div>
 
   <div class="foot" id="foot"></div>
@@ -402,6 +409,16 @@ function filtered(){
   });
   return sortRows(out);
 }
+/* Месяцы выбранного окна фильтра (дни/месяц), а не всей истории: раньше график
+   строился по всем месяцам истории и вне окна фильтра рисовал нули — выглядело
+   как обнуление расходов. Формула окна та же, что в filtered(). */
+function winMonths(){
+  const from = state.days ? new Date(Date.now()-state.days*86400000).toISOString().slice(0,10) : DATA.period.from;
+  const to = state.days ? new Date().toISOString().slice(0,10) : DATA.period.to;
+  const keys = DATA.months.filter(m =>
+    m >= from.slice(0,7) && m <= to.slice(0,7) && (state.month === 'all' || m === state.month));
+  return { keys, from, to };
+}
 function itemsOf(rs){
   const out=[];
   rs.forEach(r=>r.items.forEach(i=>{
@@ -449,50 +466,69 @@ function kpis(rs, its){
 /* ---------- бар-чарт по месяцам ---------- */
 function monthChart(rs){
   const host = document.getElementById('ch-month'); host.innerHTML='';
+  const { keys, from, to } = winMonths();
+  if (!keys.length){
+    host.innerHTML = '<div class="hint">нет месяцев в выбранном периоде</div>';
+    return;
+  }
   const agg = {};
-  DATA.months.forEach(m=>agg[m]={sum:0,n:0});
+  keys.forEach(m=>agg[m]={sum:0,n:0});
   rs.forEach(r=>{ if(!agg[r.m]) agg[r.m]={sum:0,n:0}; agg[r.m].sum+=r.total; agg[r.m].n++; });
-  const keys = Object.keys(agg).sort();
-  const W=560;
-  // при неполных месяцах график выше: сноска «* неполный месяц» рисуется ниже
-  // подписей оси и не наезжает на них
-  const H = keys.some(k=>k===DATA.period.from.slice(0,7)||k===DATA.period.to.slice(0,7)) ? 246 : 230;
+  const n = keys.length;
+  const H=230;
   const P={l:44,r:8,t:12,b:26};
+  const SLOT = 52; // слот месяца при масштабе 1:1: подпись месяца и сумма не слипаются
+  const need = P.l+P.r + n*SLOT;  // ширина графика при масштабе 1:1, px
+  const W = Math.max(560, need);  // единицы viewBox: тесно — не сживаем, а даём прокрутку
+  // месяц неполный: обрезан окном фильтра или границами данных
+  const partial = k => k===from.slice(0,7) || k===to.slice(0,7)
+                    || k===DATA.period.from.slice(0,7) || k===DATA.period.to.slice(0,7);
+  const hasPartial = keys.some(partial);
   const max = Math.max(...keys.map(k=>agg[k].sum),1)*1.12;
-  const svg = el('svg',{viewBox:`0 0 ${W} ${H}`});
+  const svg = el('svg',{viewBox:`0 0 ${W} ${H}`, style:`min-width:${need}px`});
   const iw = W-P.l-P.r, ih = H-P.t-P.b;
   const nt = niceNum(max, true); [0,.25,.5,.75,1].forEach(f=>{
     const y = P.t+ih-ih*f;
     svg.appendChild(el('line',{x1:P.l,x2:W-P.r,y1:y,y2:y,class:'axis','stroke-dasharray':f? '2 4':'0'}));
     const t=el('text',{x:P.l-7,y:y+3.5,class:'tick','text-anchor':'end'}); t.textContent=num(nt*f); svg.appendChild(t);
   });
-  const bw = Math.min(iw/keys.length*0.66, 46), gap = iw/keys.length;
+  const gap = iw/n, bw = Math.min(gap*0.66, 46);
   keys.forEach((k,i)=>{
     const v=agg[k].sum, h=ih*(v/max), x=P.l+gap*i+(gap-bw)/2, y=P.t+ih-h;
-    // неполный месяц: первый (период начался в его середине) или последний (сегодня внутри него)
-    const partial = k===DATA.period.from.slice(0,7) || k===DATA.period.to.slice(0,7);
     const r = el('rect',{x,y,width:bw,height:Math.max(h,1),rx:3,
-      fill: partial? 'url(#hatch)':'var(--acc)', class:'bar'});
-    const tt = el('title'); tt.textContent = `${k}: ${money0(v)} · ${agg[k].n} ${plural(agg[k].n,['чек','чека','чеков'])}${partial?' · неполный месяц':''}`; r.appendChild(tt);
+      fill: partial(k)? 'url(#hatch)':'var(--acc)', class:'bar'});
+    const tt = el('title'); tt.textContent = `${k}: ${money0(v)} · ${agg[k].n} ${plural(agg[k].n,['чек','чека','чеков'])}${partial(k)?' · неполный месяц':''}`; r.appendChild(tt);
     svg.appendChild(r);
     if (v>0){
       const tv=el('text',{x:x+bw/2,y:y-5,class:'tick','text-anchor':'middle',fill:'var(--mut)'});
-      tv.textContent = num(v)+(partial?'*':''); svg.appendChild(tv);
+      tv.textContent = num(v)+(partial(k)?'*':''); svg.appendChild(tv);
     }
     const [yy,mm]=k.split('-');
     const tl=el('text',{x:P.l+gap*i+gap/2,y:H-9,class:'tick','text-anchor':'middle'});
     tl.textContent = MON[+mm-1]+' '+yy.slice(2); svg.appendChild(tl);
   });
-  if (keys.some(k=>k===DATA.period.from.slice(0,7)||k===DATA.period.to.slice(0,7))){
+  if (hasPartial){
     const defs=el('defs');
     const pat=el('pattern',{id:'hatch',width:6,height:6,patternTransform:'rotate(45)',patternUnits:'userSpaceOnUse'});
     pat.appendChild(el('rect',{width:6,height:6,fill:'rgba(227,6,19,.14)'}));
     pat.appendChild(el('rect',{width:2.4,height:6,fill:'rgba(227,6,19,.55)'}));
     defs.appendChild(pat); svg.insertBefore(defs, svg.firstChild);
-    const fn=el('text',{x:P.l,y:H-3,class:'tick',fill:'var(--dim)'});
-    fn.textContent = '* неполный месяц (штриховка): период начинается или заканчивается в середине месяца'; svg.appendChild(fn);
   }
-  host.appendChild(svg);
+  // прокрутка вместо сжатия: все месяцы окна видны читаемо (масштаб 1:1),
+  // лишние месяцы уходят в горизонтальный скролл
+  const sc = document.createElement('div');
+  sc.className = 'chscroll';
+  sc.appendChild(svg);
+  host.appendChild(sc);
+  sc.scrollLeft = sc.scrollWidth; // последние месяцы — сразу на виду
+  // Сноска вынесена из SVG под график: внутри (y=H-3 при подписях оси H-9)
+  // она прилипала к месяцам. В обычном потоке не наезжает и переносится по ширине карточки.
+  if (hasPartial){
+    const fn=document.createElement('div');
+    fn.style.cssText='font-size:11px;color:var(--dim);margin-top:5px;line-height:1.5';
+    fn.textContent='* неполный месяц (штриховка): период начинается или заканчивается в середине месяца';
+    host.appendChild(fn);
+  }
 }
 
 /* ---------- пончик категорий ---------- */
@@ -547,9 +583,9 @@ function catChart(rs, its, receiptTotal){
 /* ---------- средний чек линией ---------- */
 function avgChart(rs){
   const host=document.getElementById('ch-avg'); host.innerHTML='';
-  const agg={}; DATA.months.forEach(m=>agg[m]={s:0,n:0});
+  const { keys } = winMonths(); // окно фильтра: вне его месяцы не показываем — нули врут
+  const agg={}; keys.forEach(m=>agg[m]={s:0,n:0});
   rs.forEach(r=>{ (agg[r.m]=agg[r.m]||{s:0,n:0}); agg[r.m].s+=r.total; agg[r.m].n++; });
-  const keys=Object.keys(agg).sort();
   const vals=keys.map(k=>agg[k].n?agg[k].s/agg[k].n:0);
   const W=320,H=170,P={l:34,r:10,t:12,b:22};
   const max=Math.max(...vals,1)*1.15, iw=W-P.l-P.r, ih=H-P.t-P.b;

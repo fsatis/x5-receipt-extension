@@ -69,6 +69,12 @@ h1 span{color:var(--acc)}
 .card .hint{color:var(--dim);font-size:12px;margin-bottom:10px}
 
 svg{display:block;width:100%;height:auto;overflow:visible}
+/* горизонтальный скролл графика «Расходы по месяцам»: месяцы не сжимаем,
+   а прокручиваем — подписи остаются читаемыми */
+.chscroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.chscroll::-webkit-scrollbar{height:8px}
+.chscroll::-webkit-scrollbar-track{background:transparent}
+.chscroll::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
 .axis{stroke:var(--line2);stroke-width:1}
 .tick{fill:var(--dim);font-size:11px;font-family:var(--mono)}
 .bar{transition:opacity .15s}.bar:hover{opacity:.75}
@@ -213,8 +219,8 @@ body.data-missing #errbox{display:flex}
     <a href="#sec-spend" class="navlink">Расходы</a>
     <a href="#sec-behave" class="navlink">Поведение</a>
     <a href="#sec-prices" class="navlink">Цены</a>
-    <a href="#sec-insights" class="navlink">Наблюдения</a>
     <a href="#sec-receipts" class="navlink">Чеки</a>
+    <a href="#sec-insights" class="navlink">Наблюдения</a>
   </nav>
 
   <div id="skeleton" aria-hidden="true">
@@ -306,11 +312,6 @@ body.data-missing #errbox{display:flex}
   </div>
 
   <div class="card" style="margin-bottom:14px">
-    <h2 id="sec-insights">Наблюдения и отклонения</h2>
-    <div class="hint">изменения цен, акции, дубли чеков, оплата баллами</div>
-    <div class="anom" id="anoms"></div>
-  </div>
-  <div class="card" style="margin-bottom:14px">
     <h2>Ключевые товары по расходам</h2>
     <div class="hint">за выбранный период</div>
     <div class="scroll" style="max-height:420px"><table id="topItems"><thead><tr>
@@ -318,13 +319,19 @@ body.data-missing #errbox{display:flex}
     </tr></thead><tbody></tbody></table></div>
   </div>
 
-  <div class="card">
+  <div class="card" style="margin-bottom:14px">
     <h2 id="sec-receipts">Реестр чеков</h2>
     <div class="hint">нажатие на строку — состав чека, на заголовок — сортировка <span id="cnt"></span></div>
     <div class="scroll"><table id="recs"><thead><tr>
       <th data-key="d">Дата</th><th data-key="t">Время</th><th data-key="brand">Магазин</th><th>Точка</th>
       <th class="num" data-key="n">Позиций</th><th class="num" data-key="total">Сумма</th>
     </tr></thead><tbody></tbody></table></div>
+  </div>
+
+  <div class="card">
+    <h2 id="sec-insights">Наблюдения и отклонения</h2>
+    <div class="hint">изменения цен, акции, дубли чеков, оплата баллами</div>
+    <div class="anom" id="anoms"></div>
   </div>
 
   <div class="foot" id="foot"></div>
