@@ -79,7 +79,13 @@ svg{display:block;width:100%;height:auto;overflow:visible}
 .tick{fill:var(--dim);font-size:11px;font-family:var(--mono)}
 .bar{transition:opacity .15s}.bar:hover{opacity:.75}
 
-.lg{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+/* легенда категорий: все строки, при длинном списке — прокрутка (высота
+   текущего списка 9 строк ≈ 260px, дальше скролл) */
+.lg{display:flex;flex-direction:column;gap:6px;margin-top:4px;max-height:260px;overflow-y:auto;
+    scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.lg::-webkit-scrollbar{width:8px}
+.lg::-webkit-scrollbar-track{background:transparent}
+.lg::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
 .lgrow{display:flex;align-items:center;gap:9px;font-size:12.5px;padding:4px 7px;border-radius:8px;
        cursor:pointer;border:1px solid transparent;transition:background .12s,border-color .12s}
 .lgrow:hover{background:var(--line2)}
@@ -536,20 +542,14 @@ function catChart(rs, its, receiptTotal){
   const host = document.getElementById('ch-cat'); host.innerHTML='';
   const agg = {};
   its.forEach(i=>agg[i.c]=(agg[i.c]||0)+i.t);
-  // топ-8 + «Прочее»: 18 секторов нечитаемы, мелкие (<1%) сливаются в радугу
-  let rows = Object.entries(agg).sort((a,b)=>b[1]-a[1]);
-  let aggRow = null;
-  if (rows.length > 8){
-    const rest = rows.slice(8).reduce((s,[,v])=>s+v,0);
-    aggRow = ['Другие · ' + (rows.length-8) + ' кат.', rest];
-    rows = rows.slice(0,8);
-  }
-  const total = (rows.reduce((s,[,v])=>s+v,0) + (aggRow ? aggRow[1] : 0)) || 1;
+  // все категории без свёртки в «Другие»: у мелких секторов остаётся тултип,
+  // легенда прокручивается — видны суммы и проценты каждой категории
+  const rows = Object.entries(agg).sort((a,b)=>b[1]-a[1]);
+  const total = rows.reduce((s,[,v])=>s+v,0) || 1;
   const size=168, r=62, cx=size/2, cy=size/2, C2=2*Math.PI*r;
   const svg = el('svg',{viewBox:`0 0 ${size} ${size}`,width:size,height:size,style:'flex:none;width:168px'});
   let off=0;
-  const drawRows = aggRow ? [...rows, aggRow] : rows;  // пирог рисует и сводный сектор «Другие»
-  drawRows.forEach(([k,v],i)=>{
+  rows.forEach(([k,v],i)=>{
     const frac=v/total;
     const c = el('circle',{cx,cy,r,fill:'none',stroke:C.pal[(i*3+1)%C.pal.length],'stroke-width':26,
       'stroke-dasharray':`${Math.max(frac*C2-1.5,0.4)} ${C2}`,'stroke-dashoffset':-off,transform:`rotate(-90 ${cx} ${cy})`});
@@ -566,13 +566,7 @@ function catChart(rs, its, receiptTotal){
   lg.innerHTML = rows.map(([k,v],i)=>`<div class="lgrow ${state.cat===k?'on':''}" data-cat="${esc(k)}">
      <span class="sw" style="background:${C.pal[(i*3+1)%C.pal.length]}"></span>
      <span class="lgname">${esc(k)}</span>
-     <span class="lgval">${num(v/total*100,1)}% · ${Math.round(v)} ₽</span></div>`).join('')
-    // строка «Другие · N кат.» — сводная, фильтровать по ней нельзя (категории такой нет):
-    // раньше клик включал пустой фильтр и дашборд показывал «Данные не найдены»
-    + (aggRow?`<div class="lgrow" style="cursor:default;opacity:.75" title="Сводная строка мелких категорий — фильтр по ней недоступен">
-     <span class="sw" style="background:${C.pal[(rows.length*3+1)%C.pal.length]}"></span>
-     <span class="lgname">${esc(aggRow[0])}</span>
-     <span class="lgval">${num(aggRow[1]/total*100,1)}% · ${Math.round(aggRow[1])} ₽</span></div>`:'');
+     <span class="lgval">${num(v/total*100,1)}% · ${Math.round(v)} ₽</span></div>`).join('');
   lg.querySelectorAll('.lgrow[data-cat]').forEach(e=>e.onclick=()=>{
     state.cat = state.cat===e.dataset.cat ? 'all' : e.dataset.cat;
     document.getElementById('cat').value = state.cat; render();

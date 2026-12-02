@@ -79,7 +79,13 @@ svg{display:block;width:100%;height:auto;overflow:visible}
 .tick{fill:var(--dim);font-size:11px;font-family:var(--mono)}
 .bar{transition:opacity .15s}.bar:hover{opacity:.75}
 
-.lg{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+/* легенда категорий: все строки, при длинном списке — прокрутка (высота
+   текущего списка 9 строк ≈ 260px, дальше скролл) */
+.lg{display:flex;flex-direction:column;gap:6px;margin-top:4px;max-height:260px;overflow-y:auto;
+    scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.lg::-webkit-scrollbar{width:8px}
+.lg::-webkit-scrollbar-track{background:transparent}
+.lg::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
 .lgrow{display:flex;align-items:center;gap:9px;font-size:12.5px;padding:4px 7px;border-radius:8px;
        cursor:pointer;border:1px solid transparent;transition:background .12s,border-color .12s}
 .lgrow:hover{background:var(--line2)}
