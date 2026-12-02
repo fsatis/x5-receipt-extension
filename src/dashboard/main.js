@@ -74,14 +74,22 @@ function filtered(){
   });
   return sortRows(out);
 }
-/* Месяцы выбранного окна фильтра (дни/месяц), а не всей истории: раньше график
-   строился по всем месяцам истории и вне окна фильтра рисовал нули — выглядело
-   как обнуление расходов. Формула окна та же, что в filtered(). */
+/* Все календарные месяцы выбранного окна фильтра (дни/месяц), а не только
+   месяцы, где есть чеки: раньше брались месяцы истории с чеками, и фильтр
+   «год» на данных за 4 месяца показывал 4 столбца вместо 12. Месяцы без
+   покупок рисуются нулём — это и есть «все месяцы выбранного фильтра».
+   Формула окна та же, что в filtered(). */
 function winMonths(){
   const from = state.days ? new Date(Date.now()-state.days*86400000).toISOString().slice(0,10) : DATA.period.from;
   const to = state.days ? new Date().toISOString().slice(0,10) : DATA.period.to;
-  const keys = DATA.months.filter(m =>
-    m >= from.slice(0,7) && m <= to.slice(0,7) && (state.month === 'all' || m === state.month));
+  const keys = [];
+  let y = +from.slice(0,4), m = +from.slice(5,7);
+  const yE = +to.slice(0,4), mE = +to.slice(5,7);
+  while (y < yE || (y === yE && m <= mE)){
+    const k = `${y}-${String(m).padStart(2,'0')}`;
+    if (state.month === 'all' || state.month === k) keys.push(k);
+    if (++m > 12){ m = 1; y++; }
+  }
   return { keys, from, to };
 }
 /* Позиция проходит фильтры категории/поиска. Поиск — по названию позиции или
@@ -260,22 +268,26 @@ function avgChart(rs){
   const { keys } = winMonths(); // окно фильтра: вне его месяцы не показываем — нули врут
   const agg={}; keys.forEach(m=>agg[m]={s:0,n:0});
   rs.forEach(r=>{ (agg[r.m]=agg[r.m]||{s:0,n:0}); agg[r.m].s+=r.total; agg[r.m].n++; });
-  const vals=keys.map(k=>agg[k].n?agg[k].s/agg[k].n:0);
+  // месяц без чеков — не «средний чек 0», а отсутствие данных: линию по нему
+  // не строим (в «Расходы по месяцам» нули уместны, здесь — нет)
+  const ks=keys.filter(k=>agg[k].n>0);
+  if (!ks.length){ host.innerHTML='<div class="hint">нет чеков в выбранном периоде</div>'; return; }
+  const vals=ks.map(k=>agg[k].s/agg[k].n);
   const W=320,H=170,P={l:34,r:10,t:12,b:22};
   const max=Math.max(...vals,1)*1.15, iw=W-P.l-P.r, ih=H-P.t-P.b;
   const svg=el('svg',{viewBox:`0 0 ${W} ${H}`});
   const nt = niceNum(max, true); [0,.5,1].forEach(f=>{const y=P.t+ih-ih*f;
     svg.appendChild(el('line',{x1:P.l,x2:W-P.r,y1:y,y2:y,class:'axis'}));
     const t=el('text',{x:P.l-6,y:y+3.5,class:'tick','text-anchor':'end'}); t.textContent=num(nt*f); svg.appendChild(t);});
-  const pts=vals.map((v,i)=>[P.l+ (keys.length>1? iw*i/(keys.length-1):iw/2), P.t+ih-ih*(v/max)]);
+  const pts=vals.map((v,i)=>[P.l+ (ks.length>1? iw*i/(ks.length-1):iw/2), P.t+ih-ih*(v/max)]);
   if (pts.length>1){
     svg.appendChild(el('path',{d:'M'+pts.map(p=>p.join(' ')).join(' L'),fill:'none',stroke:'var(--acc)','stroke-width':2,'stroke-linejoin':'round'}));
   }
   pts.forEach((p,i)=>{
     const c=el('circle',{cx:p[0],cy:p[1],r:3.2,fill:'var(--card)',stroke:'var(--acc)','stroke-width':2});
-    const tt=el('title'); tt.textContent=`${keys[i]}: ${money0(vals[i])}`; c.appendChild(tt); svg.appendChild(c);
+    const tt=el('title'); tt.textContent=`${ks[i]}: ${money0(vals[i])}`; c.appendChild(tt); svg.appendChild(c);
   });
-  keys.forEach((k,i)=>{ if(i%2||keys.length<7){const [yy,mm]=k.split('-');
+  ks.forEach((k,i)=>{ if(i%2||ks.length<7){const [yy,mm]=k.split('-');
     const t=el('text',{x:pts[i][0],y:H-8,class:'tick','text-anchor':'middle'}); t.textContent=MON[+mm-1]; svg.appendChild(t);} });
   host.appendChild(svg);
 }
