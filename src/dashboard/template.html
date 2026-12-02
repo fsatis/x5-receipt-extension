@@ -556,11 +556,10 @@ function catChart(rs, its, receiptTotal){
     const tt=el('title'); tt.textContent=`${k}: ${money0(v)} (${(frac*100).toFixed(1)}%)`; c.appendChild(tt);
     svg.appendChild(c); off+=frac*C2;
   });
-  const c1=el('text',{x:cx,y:cy-2,'text-anchor':'middle',fill:'var(--fg)','font-size':'15','font-family':'ui-monospace,monospace','font-weight':'600'});
-    // центр = сумма по ЧЕКАМ (та же, что в KPI «Потрачено»), а не по позициям —
+  // центр = сумма по ЧЕКАМ (та же, что в KPI «Расходы»), а не по позициям —
   // раньше цифры расходились на ±1 ₽ и подрывали доверие
+  const c1=el('text',{x:cx,y:cy+5,'text-anchor':'middle',fill:'var(--fg)','font-size':'15','font-family':'ui-monospace,monospace','font-weight':'600'});
   c1.textContent = Math.round(receiptTotal).toLocaleString('ru-RU'); svg.appendChild(c1);
-  const c2=el('text',{x:cx,y:cy+14,'text-anchor':'middle',fill:'var(--dim)','font-size':'9.5'}); c2.textContent='₽ по чекам · доли по позициям'; svg.appendChild(c2);
   const note=el('title'); note.textContent='Доли рассчитаны по суммам позиций, итог — по чекам. X5 округляет суммы позиций, возможна разница ±1 ₽'; svg.appendChild(note);
   host.appendChild(svg);
   const lg=document.createElement('div'); lg.className='lg'; lg.style.flex='1'; lg.style.minWidth='180px';
