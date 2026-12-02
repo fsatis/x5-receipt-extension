@@ -15,7 +15,7 @@ $("months").addEventListener("change", () => {
   $("months").value = n;
   chrome.storage.local.set({ months: n });
   out.classList.remove("err");
-  out.textContent = `глубина истории сохранена: ${n} мес. — используется и в попапе, и в автообновлении`;
+  out.textContent = `Глубина истории сохранена: ${n} мес. — применяется к ручному и автообновлению.`;
 });
 
 $("wipe").addEventListener("click", async () => {
@@ -27,5 +27,5 @@ $("wipe").addEventListener("click", async () => {
     authState: "unknown", authError: null,
     lastSyncError: null, lastSyncResult: null, syncProgress: null,
   });
-  out.textContent = "локальные данные стёрты";
+  out.textContent = "Локальные данные удалены.";
 });

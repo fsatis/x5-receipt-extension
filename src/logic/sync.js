@@ -33,8 +33,8 @@ export class X5AuthError extends Error {
 }
 
 async function decodeText(text) {
-  if (!text || !text.trim()) throw new Error("пустой ответ от X5");
-  if (/^\s*</.test(text)) throw new X5AuthError("X5 вернул страницу логина — войдите на x5club.ru");
+  if (!text || !text.trim()) throw new Error("Пустой ответ от X5");
+  if (/^\s*</.test(text)) throw new X5AuthError("X5 вернул страницу входа — войдите на x5club.ru");
   const stream = new ReadableStream({
     start(c) { c.enqueue(new TextEncoder().encode(text)); c.close(); },
   });
@@ -66,7 +66,7 @@ async function postHistory(page, dateFrom, dateTo, networks) {
     credentials: "include",   // cookie браузера идут сами
   });
   if (resp.status === 401 || resp.status === 403)
-    throw new X5AuthError(`X5 отклонил cookie (HTTP ${resp.status})`);
+    throw new X5AuthError(`Доступ к X5 отклонён (HTTP ${resp.status})`);
   if (resp.status === 429)
     throw new Error("X5 ограничил частоту запросов (HTTP 429)");
   // 202 — «принято»: resp.ok для него истинен (2xx), так что проверяем просто !ok;
@@ -75,13 +75,13 @@ async function postHistory(page, dateFrom, dateTo, networks) {
     throw new Error(`HTTP ${resp.status} от X5`);
   const text = await resp.text();
   if (resp.status >= 300 && resp.status < 400)
-    throw new X5AuthError("X5 редиректит на логин — сессия мертва");
+    throw new X5AuthError("X5 перенаправляет на страницу входа — сессия неактивна");
   // мёртвая сессия на 202: X5 отдаёт turbo-stream, где внутри лежит redirect на /auth/...
   // Проверяем СЫРОЙ текст до decode: после декодирования redirect попадает в массив
   // (obj.redirect не существует), и ошибка уходила как «не найден список чеков» —
   // sync гонял 13 месяцев по 2 минуты вместо мгновенного «нет входа».
   if (text.includes('"redirect"') && text.includes('/auth/'))
-    throw new X5AuthError("нет входа в X5 Клуб — откройте x5club.ru и войдите в аккаунт");
+    throw new X5AuthError("Вход в X5 Клуб не выполнен — войдите на x5club.ru");
   return decodeText(text);
 }
 
@@ -92,7 +92,7 @@ async function refreshSession() {
     credentials: "include",
     redirect: "manual",
   });
-  if (resp.status >= 400) throw new X5AuthError("обновить сессию не удалось — войдите на x5club.ru заново");
+  if (resp.status >= 400) throw new X5AuthError("Не удалось обновить сессию — войдите на x5club.ru повторно");
 }
 
 async function fetchPage(page, dateFrom, dateTo, networks) {
@@ -100,10 +100,10 @@ async function fetchPage(page, dateFrom, dateTo, networks) {
     const obj = await postHistory(page, dateFrom, dateTo, networks);
     const target = redirectTarget(obj);
     if (target && attempt === 1) { await refreshSession(); continue; }
-    if (target) throw new X5AuthError(`X5 уводит на ${target} даже после обновления — войдите на x5club.ru`);
+    if (target) throw new X5AuthError(`X5 перенаправляет на ${target} даже после обновления — войдите на x5club.ru`);
     return extractPayload(obj);
   }
-  throw new Error("не удалось получить страницу истории X5");
+  throw new Error("Не удалось получить страницу истории X5");
 }
 
 async function loggedIn() {
@@ -118,7 +118,7 @@ export async function check() {
   // живая проверка доступа одним запросом: при мёртвой сессии X5 ответит
   // 202+redirect — postHistory бросит X5AuthError, check пробросит его вверх
   const n = await loggedIn();
-  return `cookie рабочий: получено ${n} чек(ов) на первой странице за 45 дней`;
+  return `Сессия активна: получено ${n} чеков на первой странице за 45 дней`;
 }
 
 // ---------- sync ----------

@@ -228,9 +228,9 @@ body.data-missing #errbox{display:flex}
     <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg></div>
     <div>
       <b>Данные не загружены</b>
-      <p>Откройте попап расширения и нажмите «Обновить» — история покупок скачается
-         с x5club.ru и появится здесь автоматически. Если синк уже шёл — дождитесь
-         его окончания, дашборд откроется сам.</p>
+      <p>Откройте попап расширения и нажмите «Обновить» — история покупок
+         загрузится с x5club.ru и появится здесь автоматически. Если обновление
+         уже выполняется, дождитесь его завершения.</p>
     </div>
   </div>
 
@@ -247,8 +247,8 @@ body.data-missing #errbox{display:flex}
   <div id="emptybox" style="display:none;text-align:center;padding:36px 20px;color:var(--mut);margin-bottom:14px;
        background:var(--bg2);border:1px dashed var(--line);border-radius:16px">
     <div style="font-size:15px;color:var(--fg);font-weight:600;margin-bottom:6px">Данные не найдены</div>
-    По заданным условиям отбора чеки не обнаружены. Измените параметры фильтрации или
-    <button class="pill" id="emptyreset" style="margin-left:6px">сбросить условия</button>
+    По выбранным фильтрам чеки не найдены. Измените условия отбора или
+    <button class="pill" id="emptyreset" style="margin-left:6px">сбросить фильтры</button>
   </div>
   <div id="afbox" style="display:none;flex-wrap:wrap;gap:7px;margin:-8px 0 12px;align-items:center">
     <span style="font-size:11px;color:var(--mut)">активные фильтры:</span>
@@ -263,7 +263,7 @@ body.data-missing #errbox{display:flex}
     </div>
     <div class="card">
       <h2>Категории расходов</h2>
-      <div class="hint">доля в структуре расходов, клик — фильтрация</div>
+      <div class="hint">доля категории в структуре расходов; нажатие на категорию — фильтр</div>
       <div id="ch-cat" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"></div>
     </div>
   </div>
@@ -271,17 +271,17 @@ body.data-missing #errbox{display:flex}
   <div class="grid g3" style="margin-bottom:14px">
     <div class="card">
       <h2 id="sec-behave">Средний чек по месяцам</h2>
-      <div class="hint">₽ за одно посещение магазина</div>
+      <div class="hint">₽ на одно посещение магазина</div>
       <div id="ch-avg"></div>
     </div>
     <div class="card">
       <h2>Точки покупок</h2>
-      <div class="hint">распределение по местам расчётов</div>
+      <div class="hint">расходы по магазинам и точкам</div>
       <div class="hb" id="ch-place"></div>
     </div>
     <div class="card">
       <h2>Время покупок</h2>
-      <div class="hint">количество чеков по часам суток</div>
+      <div class="hint">число чеков по часам суток</div>
       <div id="ch-hours"></div>
     </div>
   </div>
@@ -293,21 +293,21 @@ body.data-missing #errbox{display:flex}
       <select id="itemSel" style="width:100%;margin-bottom:8px"></select>
       <div id="ch-price"></div>
       <div class="hint" style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap">
-        <span>● <span style="color:var(--acc)">регулярная цена</span></span>
+        <span>● <span style="color:var(--acc)">обычная цена</span></span>
         <span>● <span style="color:var(--warn)">цена по акции</span></span>
         <span id="lgPts">● <span style="color:var(--vio)">чек с оплатой баллами</span></span>
       </div>
     </div>
     <div class="card">
       <h2>Изменение цен по корзине</h2>
-      <div class="hint">медиана по одинаковым товарам: первая и последняя покупка (промо-позиции исключены)</div>
+      <div class="hint">медианная цена одинаковых товаров: первая и последняя покупка (акции исключены)</div>
       <div id="infl"></div>
     </div>
   </div>
 
   <div class="card" style="margin-bottom:14px">
     <h2 id="sec-insights">Наблюдения и отклонения</h2>
-    <div class="hint">изменение цен, акции, повторные покупки, подписки</div>
+    <div class="hint">изменения цен, акции, дубли чеков, оплата баллами</div>
     <div class="anom" id="anoms"></div>
   </div>
   <div class="card" style="margin-bottom:14px">
@@ -320,7 +320,7 @@ body.data-missing #errbox{display:flex}
 
   <div class="card">
     <h2 id="sec-receipts">Реестр чеков</h2>
-    <div class="hint">клик по строке — раскрыть позиции, клик по заголовку — сортировка <span id="cnt"></span></div>
+    <div class="hint">нажатие на строку — состав чека, на заголовок — сортировка <span id="cnt"></span></div>
     <div class="scroll"><table id="recs"><thead><tr>
       <th data-key="d">Дата</th><th data-key="t">Время</th><th data-key="brand">Магазин</th><th>Точка</th>
       <th class="num" data-key="n">Позиций</th><th class="num" data-key="total">Сумма</th>

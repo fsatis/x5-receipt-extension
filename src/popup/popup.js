@@ -18,8 +18,8 @@ function fmtPeriod(fromIso, toIso) {
 function setStatus(text, isErr = false) {
   $("status").textContent = text;
   $("status").classList.toggle("err", isErr);
-  // зелёный «готово» — позитивный сигнал; остальное нейтральное/красное
-  $("status").classList.toggle("ok", !isErr && text === "готово");
+  // зелёный статус — только у успешного результата; остальное нейтральное/красное
+  $("status").classList.toggle("ok", !isErr && text.startsWith("Готово"));
 }
 
 function setAuth(state, error) {
@@ -72,8 +72,8 @@ function showProgress(p) {
     "10": "октябрь", "11": "ноябрь", "12": "декабрь" }[mm] || p.month;
   // стартовый шаг (month="…") — это ещё не «месяц 0 из 12», а подготовка запросов
   $("hint").textContent = mName && mName !== "…"
-    ? `месяц ${p.done} из ${p.total} · ${mName} ${yy || ""}`.trim()
-    : "подготовка…";
+    ? `Месяц ${p.done} из ${p.total} · ${mName} ${yy || ""}`.trim()
+    : "Подготовка…";
 }
 
 function stale(p) {
@@ -95,7 +95,7 @@ async function refresh(skipStatus = false) {
       // Раньше при открытии попапа посреди install-синка статус врал «готово»
       $("sync").disabled = active;
       if (active) {
-        setStatus("обновляю…");
+        setStatus("Обновление…");
         markHint(false);
       }
     });
@@ -112,21 +112,21 @@ async function refresh(skipStatus = false) {
     // а lastSyncError при этом сбрасывается в null — раньше текст терялся,
     // и попап показывал «готово»
     const resErr = partial ? (meta.lastResult && meta.lastResult.error) : null;
-    if (meta.authState === "fail") setStatus("нет входа в X5 Клуб", true);
+    if (meta.authState === "fail") setStatus("Не выполнен вход в X5 Клуб", true);
     else if (err) setStatus(err, true);
-    else if (partial) setStatus(`частично: всего ${meta.lastResult.total}; ${resErr || "часть месяцев не загрузилась"}`, true);
-    else if (!meta.count && !meta.lastSync) setStatus("нет данных — нажмите «Обновить»");
+    else if (partial) setStatus(`Частично: загружено ${meta.lastResult.total} чеков. ${resErr || "Часть месяцев не загрузилась"}`, true);
+    else if (!meta.count && !meta.lastSync) setStatus("Нет данных — нажмите «Обновить»");
     else if (meta.lastResult && meta.lastResult.from) {
-      // спокойное состояние для авторизованного: «готово» без контекста малоинформативно,
-      // период загрузки отвечает на «какие данные у меня в базе»
-      setStatus(`готово · данные за ${fmtPeriod(meta.lastResult.from, meta.lastResult.to)}`);
+      // спокойное состояние для авторизованного: период загрузки отвечает
+      // на вопрос «какие данные сейчас в базе»
+      setStatus(`Готово · данные за ${fmtPeriod(meta.lastResult.from, meta.lastResult.to)}`);
     }
-    else setStatus("готово");
+    else setStatus("Готово");
     markHint((!!err && meta.authState !== "fail") || (!meta.count && !meta.lastSync && !err));
     // skipStatus: статус оставлен результатом действия, но если синк-прогресс активен,
     // его правда важнее (установлен выше в .then, который выполняется позже)
   } catch (e) {
-    setStatus(`фон недоступен: ${String(e && e.message || e)}`, true);
+    setStatus(`Не удалось связаться с расширением: ${String(e && e.message || e)}`, true);
     $("count").textContent = "—";
     markHint(true);
   }
@@ -137,12 +137,12 @@ $("sync").addEventListener("click", async () => {
   // синк после входа запустит сам пользователь кнопкой «Обновить»
   if (mode === "auth") {
     chrome.tabs.create({ url: "https://x5club.ru/lk" });
-    setStatus("войдите на открывшейся странице и вернитесь сюда", false);
+    setStatus("Войдите на открывшейся странице и вернитесь в попап", false);
     markHint(false);
     return;
   }
   $("sync").disabled = true;
-  setStatus("обновляю…");
+  setStatus("Обновление…");
   markHint(false); // на время прогона серая подсказка не нужна — есть статус и прогресс
   try {
     // глубина истории — общая с настройками (и с автообновлением)
@@ -151,18 +151,18 @@ $("sync").addEventListener("click", async () => {
     showProgress({ done: 0, total: months, month: "…" });
     const r = await chrome.runtime.sendMessage({ type: "sync", months, openDashboard: true });
     if (r.ok && !r.res.partial)
-      // результат действия — не «готово»: юзер должен видеть, ЧТО произошло.
-      // «готово» перепишет refresh(), но только при следующем открытии попапа
-      setStatus(`данные обновлены: всего ${r.res.total} — дашборд открыт в новой вкладке`);
+      // результат действия — не «Готово»: пользователь должен видеть, что произошло.
+      // Статус перепишет refresh(), но только при следующем открытии попапа
+      setStatus(`Данные обновлены: всего ${r.res.total} чеков. Дашборд открыт в новой вкладке.`);
     else if (r.ok && r.res.total > 0) // частичный успех: что-то загрузили, но часть месяцев упала
-      setStatus(`частично: +${r.res.new} новых, всего ${r.res.total}. ${r.res.error}`, true);
+      setStatus(`Частично: +${r.res.new} новых, всего ${r.res.total} чеков. ${r.res.error}`, true);
     else // полный провал: ничего не загрузилось — показываем ошибку как есть
       setStatus(r.ok ? r.res.error : r.error, true);
     await refresh(true); // счётчик и время обновить, статус-результат действия не трогать
   } catch (e) {
     // фон недоступен (перезагрузка расширения и т.п.): без этого статус
-    // навсегда залипал бы на «обновляю…» с заблокированной кнопкой
-    setStatus(`не удалось запустить синк: ${String(e && e.message || e)}`, true);
+    // навсегда остался бы на «Обновление…» с заблокированной кнопкой
+    setStatus(`Не удалось запустить обновление: ${String(e && e.message || e)}`, true);
     showProgress(null);
     markHint(true);
   } finally {
@@ -188,7 +188,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (changes.authState) {
     // баннер «нет входа» появляется мгновенно, как только sync() упрётся в мёртвую сессию
     setAuth(changes.authState.newValue, changes.authError?.newValue ?? null);
-    if (changes.authState.newValue === "fail") setStatus("нет входа в X5 Клуб", true);
+    if (changes.authState.newValue === "fail") setStatus("Не выполнен вход в X5 Клуб", true);
   }
 });
 
@@ -210,7 +210,7 @@ refresh();
   try {
     const meta = await chrome.runtime.sendMessage({ type: "meta" });
     if (meta.authState === "ok") return;      // доступ подтверждён — не дёргаем X5
-    $("status").textContent = "проверяю доступ…";
+    $("status").textContent = "Проверка доступа…";
     await probeAuth(); // check() в background сам пишет authState:"ok"/"fail" → onChanged обновит UI
     await refresh();
   } catch { /* фон недоступен — refresh() уже показал ошибку */ }

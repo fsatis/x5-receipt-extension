@@ -26,7 +26,7 @@ function notifyError(msg) {
   try {
     chrome.notifications.create("x5-sync-error", {
       type: "basic", iconUrl: "icons/128.png",
-      title: "Аналитика X5: ошибка синхронизации", message: msg,
+      title: "Аналитика X5: ошибка обновления данных", message: msg,
     });
   } catch (_) { /* notifications может быть недоступен */ }
 }
@@ -71,7 +71,7 @@ async function runSync(reason, { openDashboard = false } = {}) {
   } catch (e) {
     const authFail = e instanceof X5AuthError;
     const msg = authFail
-      ? "нет доступа к X5: откройте x5club.ru и войдите в аккаунт"
+      ? "Нет доступа к X5: войдите на x5club.ru и повторите обновление"
       : String(e && e.message || e);
     await chrome.storage.local.set({
       lastSyncError: msg, lastSyncErrorAt: new Date().toISOString(), syncProgress: null,

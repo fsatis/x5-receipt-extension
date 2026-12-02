@@ -17,7 +17,7 @@ const ph = "const DATA = __DATA__;";
 
 // Строка-маркер конца заголовка main.js: всё до неё — мост загрузчика (interval
 // ожидания __X5_DATA__, тема, константа DATA), всё после — тело шаблона.
-const guardMark = "обновите через меню расширения";
+const guardMark = "обновите их в попапе расширения";
 
 // Заголовок берём из живого main.js, а не из захардкоженной копии: копия уже
 // разъезжалась с main.js (правки вручную меняли тексты) — запуск prepare.js молча
@@ -48,8 +48,13 @@ if (process.argv.includes("--sync")) {
   // захардкоженное число съедало часть заполнителя, и template.html после
   // roundtrip приходил с фантомным whitespace-диффом (13 → 6 переводов строки).
   const body2 = so === -1 ? "" : tpl2.slice(so + 8, tpl2.indexOf("</script>", so));
-  const filler = (body2.split(ph)[1] || "").match(/^\n+/);
-  const out = "<script>\n" + ph + (filler ? filler[0] : "\n\n\n\n\n\n") + tailFromMain() + "</script>";
+  const parts = body2.split(ph);
+  // Всё до плейсхолдера сохраняем как есть: перед const DATA в шаблоне лежит
+  // открывающая `(function(){` — её закрывает последний `})();` тела (в main.js
+  // ту же роль играет шапка-мост). Без неё inline-скрипт шаблона невалиден.
+  const prefix = parts[0];
+  const filler = (parts[1] || "").match(/^\n+/);
+  const out = "<script>" + prefix + ph + (filler ? filler[0] : "\n\n\n\n\n\n") + tailFromMain() + "</script>";
   const sc = tpl2.indexOf("</script>", so) + "</script>".length;
   const tpl3 = tpl2.slice(0, so) + out + tpl2.slice(sc);
   if (/<script>/.test(tpl3.slice(tpl3.indexOf("<script>") + 8))) throw new Error("в шаблоне больше одного inline-скрипта");

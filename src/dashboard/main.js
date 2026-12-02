@@ -4,7 +4,7 @@ let __X5BOOTED = 0;
 const __X5T = setInterval(() => { const d = globalThis.__X5_DATA__ || window.__X5_INLINE_DATA__; if (d && d.receipts && d.receipts.length && (!__X5DATA || !__X5DATA.receipts)) { __X5DATA = d; if (!__X5BOOTED) { __X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); const c = document.getElementById('cnt'); if (c) c.textContent = '— ошибка отрисовки дашборда: ' + e.message; } } } }, 120);
 setTimeout(() => clearInterval(__X5T), 8000);
 const DATA = __X5DATA;
-if (!DATA || !DATA.receipts) { const c = document.getElementById('cnt'); if (c) c.textContent = '— данные не загружены, обновите через меню расширения'; if (document.body) document.body.classList.add('data-missing'); }
+if (!DATA || !DATA.receipts) { const c = document.getElementById('cnt'); if (c) c.textContent = '— данные не загружены, обновите их в попапе расширения'; if (document.body) document.body.classList.add('data-missing'); }
 
 
 
@@ -104,14 +104,14 @@ function kpis(rs, its){
     arr.push(['Баллы X5 начислено', money0(st.bonus), `списано ${money0(st.bonus_spent||0)} (оплата покупок баллами)`]);
   if (st.points_paid > 0)
     arr.push(['Оплачено баллами', money0(st.points_paid),
-              `в ${st.points_count} ${plural(st.points_count,['чеке','чеках','чеках'])} — часть суммы списанных баллов; не учитывается как скидка`]);
+              `оплачено баллами в ${st.points_count} ${plural(st.points_count,['чеке','чеках','чеках'])}; не учитывается как скидка`]);
   if (st.discount > 0)
     arr.push(['Сэкономлено на акциях', money0(st.discount),
               `${num(st.discount/(st.regular_total||1)*100,1)}% от цены без скидок`]);
   const tips = {
-    'Баллы X5 начислено': 'Баллы, начисленные за покупки. «Списано» — из них потрачено на оплату.',
-    'Оплачено баллами': 'Часть суммы чеков, оплаченная баллами. Это не скидка и не входит в «Сэкономлено».',
-    'Сэкономлено на акциях': 'Разница между ценой без скидок и оплаченной суммой. Расчёт — по всем чекам периода.',
+    'Баллы X5 начислено': 'Баллы, начисленные за покупки. «Списано» — потрачено на оплату покупок.',
+    'Оплачено баллами': 'Часть суммы чеков, оплаченная баллами. Не является скидкой и не учитывается в «Сэкономлено».',
+    'Сэкономлено на акциях': 'Разница между суммой без скидок и оплаченной суммой. Рассчитывается по всем чекам периода.',
   };
   const html = arr;
   document.getElementById('kpis').innerHTML = html.map(([l,v,n])=>
@@ -145,7 +145,7 @@ function monthChart(rs){
     const partial = k===DATA.period.from.slice(0,7) || k===DATA.period.to.slice(0,7);
     const r = el('rect',{x,y,width:bw,height:Math.max(h,1),rx:3,
       fill: partial? 'url(#hatch)':'var(--acc)', class:'bar'});
-    const tt = el('title'); tt.textContent = `${k}: ${money0(v)} · ${agg[k].n} ${plural(agg[k].n,['чек','чека','чеков'])}${partial?' · НЕПОЛНЫЙ месяц':''}`; r.appendChild(tt);
+    const tt = el('title'); tt.textContent = `${k}: ${money0(v)} · ${agg[k].n} ${plural(agg[k].n,['чек','чека','чеков'])}${partial?' · неполный месяц':''}`; r.appendChild(tt);
     svg.appendChild(r);
     if (v>0){
       const tv=el('text',{x:x+bw/2,y:y-5,class:'tick','text-anchor':'middle',fill:'var(--mut)'});
@@ -162,7 +162,7 @@ function monthChart(rs){
     pat.appendChild(el('rect',{width:2.4,height:6,fill:'rgba(227,6,19,.55)'}));
     defs.appendChild(pat); svg.insertBefore(defs, svg.firstChild);
     const fn=el('text',{x:P.l,y:H-3,class:'tick',fill:'var(--dim)'});
-    fn.textContent = '* неполный месяц (штриховка) — период начинается или заканчивается в середине месяца'; svg.appendChild(fn);
+    fn.textContent = '* неполный месяц (штриховка): период начинается или заканчивается в середине месяца'; svg.appendChild(fn);
   }
   host.appendChild(svg);
 }
@@ -365,7 +365,7 @@ function infl(rs, its){
         <td class="num" style="color:var(--${d.pct>0?'bad':'ok'})">${d.pct>0?'+':''}${num(d.pct,0)}%</td></tr>`).join('')
         // пустая выборка (например, после фильтра по категории без повторных покупок):
         // пустая таблица без объяснения выглядит как сломанный блок
-        : '<tr><td colspan="5" class="muted">Нет товаров с повторными покупками по заданному фильтру — сравнивать нечего</td></tr>'}
+        : '<tr><td colspan="5" class="muted">По выбранным фильтрам нет товаров с повторными покупками — сравнение невозможно</td></tr>'}
       </tbody></table></div>`;
   document.getElementById('inflSort').onclick = () => {
     state.infDir *= -1;
@@ -406,7 +406,7 @@ function topItems(rs, its){
     <td style="font-size:12px" title="${esc(v.n)}"><span style="display:inline-block;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom">${esc(v.n)}</span><span class="cat-tag">${esc(v.c)}</span></td>
     <td class="num">${v.q.toFixed(v.q%1?2:0)}</td><td class="num">${num(v.s)}</td>
     <td class="num" style="color:var(--mut)">${num(v.s/v.q,2)}</td></tr>`).join('')
-    || '<tr><td colspan="4" class="muted">Нет данных по заданному фильтру</td></tr>';
+    || '<tr><td colspan="4" class="muted">Нет данных по выбранным фильтрам</td></tr>';
   // кросс-линк: клик по товару открывает его график цены (товар берётся только из series —
   // с историей повторных покупок; иначе графика не будет)
   tb.querySelectorAll('tr.toprow').forEach(tr=>tr.onclick=()=>{
@@ -431,7 +431,7 @@ function receiptsTable(rs){
       ` <button class="pgbtn" data-pg="next" ${state.page>=pages?'disabled':''}>›</button>`
     : '';
   document.getElementById('cnt').innerHTML =
-    `— показано ${slice.length} из ${rs.length} (всего в базе ${DATA.receipts.length})${nav}`;
+    `— показано ${slice.length} из ${rs.length}, всего в базе ${DATA.receipts.length}${nav}`;
   document.querySelectorAll('#cnt .pgbtn').forEach(b=>b.onclick=()=>{
     state.page += b.dataset.pg==='next'?1:-1;
     render({keepPage:true}); // страницу не сбрасываем
@@ -496,7 +496,7 @@ function csvExport(){
   // подтверждение действия: юзер видит, что выгрузка прошла и сколько строк попало
   const box=document.getElementById('toasts'); if(!box) return;
   const t=document.createElement('div'); t.className='toast';
-  t.textContent=`Выгрузка завершена: ${rs.length} ${plural(rs.length,['чек','чека','чеков'])} с учётом активных фильтров`;
+  t.textContent=`Выгрузка завершена: ${rs.length} ${plural(rs.length,['чек','чека','чеков'])} (с учётом фильтров)`;
   box.appendChild(t);
   setTimeout(()=>{t.classList.add('out'); setTimeout(()=>t.remove(),350);},2600);
 }
@@ -561,13 +561,13 @@ function boot(){
   if (!DATA || !DATA.receipts || !DATA.period) return; // данные ещё не доехали — setInterval повторит boot()
   document.body.classList.add('ready'); // скелетон загрузки скрыть, контент показать
   document.getElementById('subtitle').textContent =
-    `Период ${ruDate(DATA.period.from)} — ${ruDate(DATA.period.to)} · источник: история покупок X5 Клуб`;
+    `Период: ${ruDate(DATA.period.from)} — ${ruDate(DATA.period.to)} · источник: история покупок X5 Клуб`;
   document.getElementById('src').textContent = DATA.source;
   document.getElementById('foot').innerHTML =
-    `Данные: ${DATA.receipts.length} ${plural(DATA.receipts.length,['покупка','покупки','покупок'])} из истории X5 Клуб, `+
-    `${DATA.receipts.reduce((a,r)=>a+r.items.length,0)} ${plural(DATA.receipts.reduce((a,r)=>a+r.items.length,0),['позиция','позиции','позиций'])}, `+
+    `Данные: ${DATA.receipts.length} ${plural(DATA.receipts.length,['покупка','покупки','покупок'])} из истории X5 Клуб · `+
+    `${DATA.receipts.reduce((a,r)=>a+r.items.length,0)} ${plural(DATA.receipts.reduce((a,r)=>a+r.items.length,0),['позиция','позиции','позиций'])} · `+
     `${DATA.months.length} ${plural(DATA.months.length,['месяц','месяца','месяцев'])} в периоде. Сформировано ${DATA.generated}.<br>`+
-    `Обновление данных: кнопка «Обновить данные» в меню расширения — докачивает историю за заданную глубину месяцев. Выгрузка в CSV выполняется кнопкой «Выгрузка CSV» над графиками.`;
+    `Обновление: кнопка «Обновить» в попапе расширения загружает историю за заданную глубину месяцев. Выгрузка данных — кнопка «Выгрузка CSV» над графиками.`;
   const mSel=document.getElementById('month');
   mSel.innerHTML = '<option value="all">Все месяцы</option>' +
     DATA.months.map(m=>{const [y,mm]=m.split('-');return `<option value="${m}">${MON[+mm-1]} ${y}</option>`;}).join('');

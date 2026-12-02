@@ -78,7 +78,7 @@ function anomalies(recs, series) {
   for (const [pct, s, prev, last] of hikes.slice(0, 4)) {
     out.push({ lvl: "bad", icon: "📈",
       title: `+${Math.round(pct * 100)}% · «${s.name}»`,
-      text: `цена выросла: ~${money(prev)} → ${money(last)} (последняя покупка ${ruDate(s.points[s.points.length-1].d)}, всего ${s.points.length} ${plural(s.points.length, ["покупка", "покупки", "покупок"])})` });
+      text: `Цена выросла: ~${money(prev)} → ${money(last)}; последняя покупка ${ruDate(s.points[s.points.length-1].d)}, покупок: ${s.points.length}` });
   }
 
   // 2) промо-цены
@@ -91,7 +91,7 @@ function anomalies(recs, series) {
   }
   for (const [s, p, med] of promos.slice(0, 3)) {
     out.push({ lvl: "info", icon: "🏷️", title: `Промо-цена: ${s.name}`,
-      text: `${ruDate(p.d)}: ${money(p.p)} при обычной ~${money(med)} — скидка ${Math.round(100 - p.p / med * 100)}%` });
+      text: `${ruDate(p.d)}: ${money(p.p)} вместо обычной ~${money(med)} — скидка ${Math.round(100 - p.p / med * 100)}%` });
   }
 
   // 3) дубли
@@ -102,8 +102,8 @@ function anomalies(recs, series) {
       const sameTotal = Math.abs((a.total || 0) - (b.total || 0)) < 0.02;
       const sameFd = a.fd && a.fd === b.fd;
       if (sameTotal || sameFd)
-        out.push({ lvl: "bad", icon: "♻️", title: "Похоже на дубль чека",
-          text: `${ruDate(a.receiptDate)} ${a.receiptTime || ""} и ${b.receiptTime || ""} — ${a.brand}, обе суммы ${money(a.total)}` });
+        out.push({ lvl: "bad", icon: "♻️", title: "Возможен дубль чека",
+          text: `${ruDate(a.receiptDate)}, ${a.receiptTime || ""} и ${b.receiptTime || ""} — ${a.brand}; суммы совпадают: ${money(a.total)}` });
     }
 
   // 4) поздние покупки
@@ -111,15 +111,15 @@ function anomalies(recs, series) {
   if (late.length)
     out.push({ lvl: "info", icon: "🌙",
       title: `${late.length} ${plural(late.length, ["чек", "чека", "чеков"])} после 22:00 — ${money(late.reduce((s, r) => s + (r.total || 0), 0))}`,
-      text: "поздние походы в магазин: " + late.slice(0, 4).map((r) => `${r.receiptDate} ${r.receiptTime} (${money(r.total)})`).join(", ") });
+      text: "Покупки после 22:00: " + late.slice(0, 4).map((r) => `${r.receiptDate} ${r.receiptTime} (${money(r.total)})`).join(", ") });
 
   // 5) доля алкоголя/табака
   for (const cat of ["Алкоголь", "Табак и никотин"]) {
     const s = its.filter((i) => i.category === cat).reduce((s, i) => s + (i.total || 0), 0);
     if (s / total > 0.15)
       out.push({ lvl: "warn", icon: cat === "Алкоголь" ? "🍺" : "🚬",
-        title: `${cat}: ${Math.round(s / total * 100)}% всех расходов`,
-        text: cat === "Алкоголь" ? `${money(s)} из ${money(total)} — самая крупная категория` : `${money(s)} за период` });
+        title: `${cat}: ${Math.round(s / total * 100)}% расходов за период`,
+        text: cat === "Алкоголь" ? `${money(s)} из ${money(total)} общих расходов — крупнейшая категория` : `${money(s)} за период` });
   }
 
   // 6) самое дорогое: строка + цена за единицу
@@ -131,12 +131,12 @@ function anomalies(recs, series) {
     for (const r of recs) for (const i of r.items)
       if (!pricey || (i.unitPrice || 0) > (pricey.unitPrice || 0)) { pricey = i; priceyR = r; }
     if (top) {
-      let line = `строка чека: ${top.name} — ${money(top.total)}`;
+      let line = `Строка чека: ${top.name} — ${money(top.total)}`;
       if ((top.qty || 1) > 1 && top.unitPrice) line += ` = ${top.qty} × ${money(top.unitPrice)}`;
       line += ` (${topR.receiptDate}, ${topR.brand})`;
       // перевод строки, а не <br>: аномалии попадают на дашборд через esc()
       if (pricey && pricey.unitPrice)
-        line += `\nцена за единицу: ${pricey.name.slice(0, 60)} — ${money(pricey.unitPrice)}/${pricey.unit || "шт"} (${priceyR.receiptDate})`;
+        line += `\nЦена за единицу: ${pricey.name.slice(0, 60)} — ${money(pricey.unitPrice)}/${pricey.unit || "шт"} (${priceyR.receiptDate})`;
       out.push({ lvl: "ok", icon: "💸", title: "Самое дорогое в чеках", text: line });
     }
   }
@@ -150,20 +150,21 @@ function anomalies(recs, series) {
     const best = net.reduce((a, b) => (b.n > a.n ? b : a));
     out.push({ lvl: "ok", icon: "🏷️",
       title: `Скидки по акциям: ${money(dsum)} (${Math.round(dsum / reg * 1000) / 10}% от цены без скидок)`,
-      text: `по ${disc.length} чекам, без учёта оплаты баллами; лучший чек — ${best.r.receiptDate} ${best.r.brand}: скидка ${money(best.n)} из ${money(best.r.totalRegular ?? best.r.total)}` });
+      text: `Учтено ${disc.length} ${plural(disc.length, ["чек", "чека", "чеков"])} без оплаты баллами; максимальная скидка — ${best.r.receiptDate}, ${best.r.brand}: ${money(best.n)} из ${money(best.r.totalRegular ?? best.r.total)}` });
   }
   const pts = recs.filter((r) => (r.pointsPaid || 0) > 0);
   if (pts.length) {
     const psum = pts.reduce((s, r) => s + r.pointsPaid, 0);
-    out.push({ lvl: "info", icon: "🪙", title: `Баллами оплачено ${money(psum)} в ${pts.length} чеках`,
-      text: "в таких чеках цена позиции = остаток к оплате, а не реальная цена, поэтому они исключены из истории цен" });
+    out.push({ lvl: "info", icon: "🪙", title: `Баллами оплачено ${money(psum)} в ${pts.length} ${plural(pts.length, ["чеке", "чеках", "чеках"])}`,
+      text: "В таких чеках цена позиции — остаток к оплате, а не фактическая цена; поэтому они исключены из истории цен" });
   }
   const be = recs.reduce((s, r) => s + (r.bonus || 0), 0);
   const bs = recs.reduce((s, r) => s + (r.bonusSpent || 0), 0);
+  const bcount = recs.filter((r) => (r.bonus || 0) > 0).length;
   if (be || bs)
     out.push({ lvl: "ok", icon: "🎁",
       title: `Баллы X5: начислено ${Math.round(be).toLocaleString("ru-RU")} ₽, списано ${Math.round(bs).toLocaleString("ru-RU")} ₽`,
-      text: `за период, начисления в ${recs.filter((r) => (r.bonus || 0) > 0).length} чеках; сальдо за период ${money(be - bs)} — это НЕ текущий баланс: в приложении баланс считается по всем годам` });
+      text: `За период: начисления в ${bcount} ${plural(bcount, ["чеке", "чеках", "чеках"])}, сальдо ${money(be - bs)}. Это не текущий баланс — в приложении он считается за весь период.` });
 
   return out;
 }
@@ -220,7 +221,7 @@ async function init() {
   // данные передаются через globalThis.__X5_DATA__ (window сохраняется при document.open)
   const tpl = await (await fetch(chrome.runtime.getURL("src/dashboard/template.extension.html"))).text();
   const data = recs.length ? buildData(recs) : {
-    generated: "—", source: "нет данных — сначала синхронизация",
+    generated: "—", source: "нет данных — требуется обновление",
     stats: {}, period: {}, months: [], cats: [], receipts: [], series: [], anomalies: [],
   };
   globalThis.__X5_DATA__ = data;
