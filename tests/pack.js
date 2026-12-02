@@ -2,7 +2,7 @@
 // (после распаковки выбранная папка сразу содержит manifest.json).
 // Запуск: node tests/pack.js   (версия берётся из manifest.json)
 import { execSync } from "child_process";
-import { readFileSync, readdirSync, statSync, mkdirSync, copyFileSync } from "fs";
+import { readFileSync, readdirSync, statSync, mkdirSync, copyFileSync, rmSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 
@@ -31,9 +31,11 @@ function walk(dir, base = "") {
   return files;
 }
 
-execSync(`rm -f "${out}"`);
+// очистка через fs.rmSync: shell-команды rm нет в cmd.exe на Windows
+rmSync(out, { force: true });
 const staging = join(root, ".release");
-execSync(`rm -rf "${staging}" && mkdir "${staging}"`);
+rmSync(staging, { recursive: true, force: true });
+mkdirSync(staging, { recursive: true });
 for (const rel of walk(root)) {
   const dst = join(staging, rel);
   mkdirSync(dirname(dst), { recursive: true });
@@ -51,5 +53,5 @@ if (process.platform === "win32") {
 } else {
   execSync(`cd "${staging}" && zip -r -q "${out}" .`, { stdio: "inherit" });
 }
-execSync(`rm -rf "${staging}"`);
+rmSync(staging, { recursive: true, force: true });
 console.log("релиз:", out);
