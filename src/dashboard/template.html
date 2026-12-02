@@ -269,7 +269,7 @@ body.data-missing #errbox{display:flex}
   <div class="grid g2" style="margin-bottom:14px">
     <div class="card">
       <h2 id="sec-spend">Расходы по месяцам</h2>
-      <div class="hint">сумма чеков за месяц, ₽</div>
+      <div class="hint">расходы за месяц, ₽</div>
       <div id="ch-month"></div>
     </div>
     <div class="card">
@@ -425,19 +425,36 @@ function winMonths(){
     m >= from.slice(0,7) && m <= to.slice(0,7) && (state.month === 'all' || m === state.month));
   return { keys, from, to };
 }
+/* Позиция проходит фильтры категории/поиска. Поиск — по названию позиции или
+   по магазину/точке чека: чек, найденный по бренду, целиком попадает в
+   выборку позиций (как было в itemsOf). */
+function passItem(r, i){
+  if (state.cat!=='all' && i.c!==state.cat) return false;
+  const q = state.q.trim().toLowerCase();
+  if (q && !i.n.toLowerCase().includes(q) && !(r.brand+' '+r.place).toLowerCase().includes(q)) return false;
+  return true;
+}
 function itemsOf(rs){
   const out=[];
   rs.forEach(r=>r.items.forEach(i=>{
-    if (state.cat!=='all' && i.c!==state.cat) return;
-    if (state.q.trim() && !i.n.toLowerCase().includes(state.q.trim().toLowerCase()) && !(r.brand+' '+r.place).toLowerCase().includes(state.q.trim().toLowerCase())) return;
+    if (!passItem(r,i)) return;
     out.push({...i, d:r.d, r});
   }));
   return out;
 }
+/* «Расходы» чека по фильтрам позиций: без фильтров — полная сумма чека
+   (значения как раньше), при фильтре категории/поиска — сумма только
+   прошедших фильтр позиций. KPI «Расходы», «Расходы по месяцам», «Точки
+   покупок» и центр бублика считают через неё — все расходные числа сходятся. */
+function spendOf(r){
+  if (state.cat==='all' && !state.q.trim()) return r.total;
+  return r.items.reduce((a,i)=> passItem(r,i) ? a+i.t : a, 0);
+}
 
 /* ---------- KPI ---------- */
 function kpis(rs, its){
-  const sum = rs.reduce((a,r)=>a+r.total,0);
+  const sum = rs.reduce((a,r)=>a+spendOf(r),0); // «Расходы» — по фильтрам позиций
+  const rsum = rs.reduce((a,r)=>a+r.total,0);   // чековая сумма — для «Среднего чека»
   const n = rs.length;
   const big = rs.reduce((a,r)=>r.total>a.total?r:a, rs[0]||{total:0});
   const days = new Set(rs.map(r=>r.d)).size || 1;
@@ -447,7 +464,7 @@ function kpis(rs, its){
   const st = DATA.stats || {};
   const arr = [
     ['Расходы', money0(sum), `${n} ${plural(n,['чек','чека','чеков'])} · ${its.length} ${plural(its.length,['позиция','позиции','позиций'])}`],
-    ['Средний чек', money0(n?sum/n:0), `максимум ${money0(big.total)} · ${ruDate(big.d)}`],
+    ['Средний чек', money0(n?rsum/n:0), `максимум ${money0(big.total)} · ${ruDate(big.d)}`],
     ['Чеков в месяц', num(n/monSel,1), `за ${monSel} ${plural(monSel,['месяц','месяца','месяцев'])} в выборке`],
     ['Покупок в день', num(n/days,2), `в ${days} ${plural(days,['день','дня','дней'])} с покупками`],
   ];
@@ -479,7 +496,7 @@ function monthChart(rs){
   }
   const agg = {};
   keys.forEach(m=>agg[m]={sum:0,n:0});
-  rs.forEach(r=>{ if(!agg[r.m]) agg[r.m]={sum:0,n:0}; agg[r.m].sum+=r.total; agg[r.m].n++; });
+  rs.forEach(r=>{ if(!agg[r.m]) agg[r.m]={sum:0,n:0}; agg[r.m].sum+=spendOf(r); agg[r.m].n++; });
   const n = keys.length;
   const H=230;
   const P={l:44,r:8,t:12,b:26};
@@ -538,15 +555,15 @@ function monthChart(rs){
 }
 
 /* ---------- пончик категорий ---------- */
-function catChart(rs, receiptTotal){
+function catChart(rs, its){
   const host = document.getElementById('ch-cat'); host.innerHTML='';
   const agg = {};
-  // Структура ВСЕХ позиций отобранных чеков: фильтры категории/поиска бублик
-  // не сверляют — иначе при активном фильтре он вырождается в единственный
-  // сектор «100%», а центр (сумма чеков, как в KPI) расходился бы с легендой.
-  // У мелких секторов тултип, легенда прокручивается — видна каждая категория.
-  rs.forEach(r=>r.items.forEach(i=>agg[i.c]=(agg[i.c]||0)+i.t));
+  // Сектора и легенда — позиции, прошедшие фильтры (как «Ключевые товары»):
+  // при фильтре категории бублик показывает одну категорию (100%).
+  // Центр — те же «Расходы», что в KPI и на графике по месяцам.
+  its.forEach(i=>agg[i.c]=(agg[i.c]||0)+i.t);
   const rows = Object.entries(agg).sort((a,b)=>b[1]-a[1]);
+  const spend = rs.reduce((a,r)=>a+spendOf(r),0);
   const total = rows.reduce((s,[,v])=>s+v,0) || 1;
   // цвет категории стабильный — по позиции в справочнике DATA.cats, а не в
   // текущей сортировке: иначе при смене фильтра цвета «плывут» между категориями
@@ -564,7 +581,7 @@ function catChart(rs, receiptTotal){
   // центр = сумма по ЧЕКАМ (та же, что в KPI «Расходы»), а не по позициям —
   // раньше цифры расходились на ±1 ₽ и подрывали доверие
   const c1=el('text',{x:cx,y:cy+5,'text-anchor':'middle',fill:'var(--fg)','font-size':'15','font-family':'ui-monospace,monospace','font-weight':'600'});
-  c1.textContent = Math.round(receiptTotal).toLocaleString('ru-RU'); svg.appendChild(c1);
+  c1.textContent = Math.round(spend).toLocaleString('ru-RU'); svg.appendChild(c1);
   const note=el('title'); note.textContent='Доли рассчитаны по суммам позиций, итог — по чекам. X5 округляет суммы позиций, возможна разница ±1 ₽'; svg.appendChild(note);
   host.appendChild(svg);
   const lg=document.createElement('div'); lg.className='lg'; lg.style.flex='1'; lg.style.minWidth='180px';
@@ -607,7 +624,7 @@ function avgChart(rs){
 /* ---------- места ---------- */
 function placeChart(rs){
   const host=document.getElementById('ch-place'); host.innerHTML='';
-  const agg={}; rs.forEach(r=>{const k=(r.brand? r.brand.replace(/^Покупка (в|на)\s+/,'')+' | '+(r.place||''):r.place||r.brand); agg[k]=(agg[k]||0)+r.total;});
+  const agg={}; rs.forEach(r=>{const k=(r.brand? r.brand.replace(/^Покупка (в|на)\s+/,'')+' | '+(r.place||''):r.place||r.brand); agg[k]=(agg[k]||0)+spendOf(r);});
   const rows=Object.entries(agg).sort((a,b)=>b[1]-a[1]).slice(0,6);
   const max=Math.max(...rows.map(r=>r[1]),1);
   const short = shortPlace;
@@ -915,7 +932,7 @@ function render({keepPage=false}={}){
   document.getElementById('emptybox').style.display = rs.length? 'none':'block';
   document.getElementById('emptyreset').onclick = resetFilters;
   kpis(rs, its);
-  monthChart(rs); catChart(rs, rs.reduce((a,r)=>a+r.total,0)); avgChart(rs); placeChart(rs); hoursChart(rs);
+  monthChart(rs); catChart(rs, its); avgChart(rs); placeChart(rs); hoursChart(rs);
   topItems(rs, its); receiptsTable(rs);
   infl(rs, its);
 }
