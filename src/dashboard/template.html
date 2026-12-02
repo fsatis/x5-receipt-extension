@@ -538,20 +538,25 @@ function monthChart(rs){
 }
 
 /* ---------- пончик категорий ---------- */
-function catChart(rs, its, receiptTotal){
+function catChart(rs, receiptTotal){
   const host = document.getElementById('ch-cat'); host.innerHTML='';
   const agg = {};
-  its.forEach(i=>agg[i.c]=(agg[i.c]||0)+i.t);
-  // все категории без свёртки в «Другие»: у мелких секторов остаётся тултип,
-  // легенда прокручивается — видны суммы и проценты каждой категории
+  // Структура ВСЕХ позиций отобранных чеков: фильтры категории/поиска бублик
+  // не сверляют — иначе при активном фильтре он вырождается в единственный
+  // сектор «100%», а центр (сумма чеков, как в KPI) расходился бы с легендой.
+  // У мелких секторов тултип, легенда прокручивается — видна каждая категория.
+  rs.forEach(r=>r.items.forEach(i=>agg[i.c]=(agg[i.c]||0)+i.t));
   const rows = Object.entries(agg).sort((a,b)=>b[1]-a[1]);
   const total = rows.reduce((s,[,v])=>s+v,0) || 1;
+  // цвет категории стабильный — по позиции в справочнике DATA.cats, а не в
+  // текущей сортировке: иначе при смене фильтра цвета «плывут» между категориями
+  const colorOf = k => C.pal[(Math.max(DATA.cats.indexOf(k),0)*3+1)%C.pal.length];
   const size=168, r=62, cx=size/2, cy=size/2, C2=2*Math.PI*r;
   const svg = el('svg',{viewBox:`0 0 ${size} ${size}`,width:size,height:size,style:'flex:none;width:168px'});
   let off=0;
   rows.forEach(([k,v],i)=>{
     const frac=v/total;
-    const c = el('circle',{cx,cy,r,fill:'none',stroke:C.pal[(i*3+1)%C.pal.length],'stroke-width':26,
+    const c = el('circle',{cx,cy,r,fill:'none',stroke:colorOf(k),'stroke-width':26,
       'stroke-dasharray':`${Math.max(frac*C2-1.5,0.4)} ${C2}`,'stroke-dashoffset':-off,transform:`rotate(-90 ${cx} ${cy})`});
     const tt=el('title'); tt.textContent=`${k}: ${money0(v)} (${(frac*100).toFixed(1)}%)`; c.appendChild(tt);
     svg.appendChild(c); off+=frac*C2;
@@ -564,7 +569,7 @@ function catChart(rs, its, receiptTotal){
   host.appendChild(svg);
   const lg=document.createElement('div'); lg.className='lg'; lg.style.flex='1'; lg.style.minWidth='180px';
   lg.innerHTML = rows.map(([k,v],i)=>`<div class="lgrow ${state.cat===k?'on':''}" data-cat="${esc(k)}">
-     <span class="sw" style="background:${C.pal[(i*3+1)%C.pal.length]}"></span>
+     <span class="sw" style="background:${colorOf(k)}"></span>
      <span class="lgname">${esc(k)}</span>
      <span class="lgval">${num(v/total*100,1)}% · ${Math.round(v)} ₽</span></div>`).join('');
   lg.querySelectorAll('.lgrow[data-cat]').forEach(e=>e.onclick=()=>{
@@ -910,7 +915,7 @@ function render({keepPage=false}={}){
   document.getElementById('emptybox').style.display = rs.length? 'none':'block';
   document.getElementById('emptyreset').onclick = resetFilters;
   kpis(rs, its);
-  monthChart(rs); catChart(rs, its, rs.reduce((a,r)=>a+r.total,0)); avgChart(rs); placeChart(rs); hoursChart(rs);
+  monthChart(rs); catChart(rs, rs.reduce((a,r)=>a+r.total,0)); avgChart(rs); placeChart(rs); hoursChart(rs);
   topItems(rs, its); receiptsTable(rs);
   infl(rs, its);
 }
