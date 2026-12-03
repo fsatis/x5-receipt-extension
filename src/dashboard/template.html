@@ -59,8 +59,6 @@ h1 span{color:var(--acc)}
 .kpi .v{font-family:var(--mono);font-size:22px;font-weight:600;margin-top:6px;letter-spacing:-.5px;
         font-variant-numeric:tabular-nums}
 .kpi .n{font-size:12px;color:var(--dim);margin-top:4px;line-height:1.4;overflow-wrap:anywhere}
-/* вторая, самая мелкая строка карточки («самый дешёвый») — тише подписи .n */
-.kpi .n2{font-size:10.5px;color:var(--dim);opacity:.85;margin-top:3px;line-height:1.45;overflow-wrap:anywhere}
 
 .grid{display:grid;gap:14px}
 .g2{grid-template-columns:1.35fr 1fr}.g2b{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1fr 1fr 1fr}
@@ -109,7 +107,11 @@ th{text-align:left;color:var(--dim);font-weight:600;font-size:10.5px;text-transf
 th[data-key]{cursor:pointer;user-select:none;transition:color .12s}
 th[data-key]:hover{color:var(--acc)}
 td{padding:8px;border-bottom:1px solid var(--line2);vertical-align:top}
-tbody tr:nth-child(4n+1):not(.rec-open-row){background:var(--zb)}
+/* зебра через одну строку (первая тёмная). Специфичность (0,1,2) ниже, чем
+   у tr.toprow:hover (0,2,1) — красный ховер применяется и на тёмных строках;
+   у tr.rec:hover td фон ячеек перекрывает фон строки и так. Раньше здесь был
+   4n+1 (тёмная каждая четвёртая) и мёртвый :not(.rec-open-row). */
+tbody tr:nth-child(2n+1){background:var(--zb)}
 #recs tbody tr.rec{cursor:pointer}
 td.num,th.num{text-align:right;font-family:var(--mono);white-space:nowrap}
 tr.rec:hover td{background:var(--accent-dim)}
@@ -512,8 +514,9 @@ function kpis(rs, its, prs){
     ['Расходы', money0(sum), `${n} ${plural(n,['чек','чека','чеков'])} · ${its.length} ${plural(its.length,['позиция','позиции','позиций'])}`],
     ['Средний чек', money0(pn?rsum/pn:0), `максимум ${money0(big.total)} · ${ruDate(big.d)}`],
     ['Самый дорогой товар', pricey?price(pricey.p):'—',
-      pricey?`${esc(pricey.n)} · ${ruDate(pricey.d)}`:'нет позиций',
-      cheapo?`самый дешёвый: ${price(cheapo.p)} · ${esc(cheapo.n)}`:''],
+      pricey?`${esc(pricey.n)} · ${ruDate(pricey.d)}`:'нет позиций'],
+    ['Самый дешёвый товар', cheapo?price(cheapo.p):'—',
+      cheapo?`${esc(cheapo.n)} · ${ruDate(cheapo.d)}`:'нет позиций'],
     ['Чеков в месяц', num(n/monSel,1), `за ${monSel} ${plural(monSel,['месяц','месяца','месяцев'])} в выборке`],
     ['Покупок в день', num(n/days,2), `в ${days} ${plural(days,['день','дня','дней'])} с покупками`],
   ];
@@ -529,14 +532,15 @@ function kpis(rs, its, prs){
     arr.push(['Сэкономлено на акциях', money0(discP),
               `${num(discP/(regP||1)*100,1)}% от цены без скидок`]);
   const tips = {
-    'Самый дорогой товар': 'Максимальная цена за единицу среди позиций, прошедших фильтры категории и поиска. Мелким шрифтом — самый дешёвый товар.',
+    'Самый дорогой товар': 'Максимальная цена за единицу среди позиций, прошедших фильтры категории и поиска. Дата — когда была совершена эта покупка.',
+    'Самый дешёвый товар': 'Минимальная цена за единицу среди позиций, прошедших фильтры категории и поиска. Дата — когда была совершена эта покупка.',
     'Баллы X5 начислено': 'Баллы, начисленные за покупки по чекам выбранного периода (месяц или пресет). На категорию и поиск не реагирует.',
     'Оплачено баллами': 'Часть суммы чеков выбранного периода, оплаченная баллами. Не является скидкой и не учитывается в «Сэкономлено». На категорию и поиск не реагирует.',
     'Сэкономлено на акциях': 'Разница между суммой без скидок и оплаченной суммой по чекам выбранного периода (месяц или пресет) — только промо-скидки; оплата баллами способ оплаты и в расчёт не входит. На категорию и поиск не реагирует.',
   };
   const html = arr;
-  document.getElementById('kpis').innerHTML = html.map(([l,v,n,n2])=>
-    `<div class="kpi"${tips[l]?` title="${tips[l]}"`:''}><div class="l">${l}</div><div class="v">${v}</div><div class="n">${n}</div>${n2?`<div class="n2">${n2}</div>`:''}</div>`).join('');
+  document.getElementById('kpis').innerHTML = html.map(([l,v,n])=>
+    `<div class="kpi"${tips[l]?` title="${tips[l]}"`:''}><div class="l">${l}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join('');
 }
 
 /* ---------- бар-чарт по месяцам ---------- */
