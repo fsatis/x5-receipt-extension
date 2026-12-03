@@ -59,13 +59,21 @@ function sortRows(rs){
   }[key];
   return cmp ? [...rs].sort((a,b)=>dir*cmp(a,b)) : rs;
 }
+/* Чеки периода (месяц / пресеты дней) — без фильтров позиций. «Средний чек»
+   и график среднего чека считаются по ним: выбор категории или поиск не
+   меняют метрику посещения магазина, меняется только её предмет. */
+function filteredPeriod(){
+  const minD = state.days ? new Date(Date.now()-state.days*86400000).toISOString().slice(0,10) : null;
+  return DATA.receipts.filter(r=>{
+    if (state.month!=='all' && r.m!==state.month) return false;
+    if (minD && r.d < minD) return false;
+    return true;
+  });
+}
 function filtered(){
   const q = state.q.trim().toLowerCase();
-  const minD = state.days ? new Date(Date.now()-state.days*86400000).toISOString().slice(0,10) : null;
-  const out = DATA.receipts.filter(r=>{
-    if (state.month!=='all' && r.m!==state.month) return false;
+  const out = filteredPeriod().filter(r=>{
     if (state.cat!=='all' && !r.items.some(i=>i.c===state.cat)) return false;
-    if (minD && r.d < minD) return false;
     if (q){
       const hay = (r.brand+' '+r.place+' '+r.items.map(i=>i.n).join(' ')).toLowerCase();
       if (!hay.includes(q)) return false;
@@ -119,11 +127,12 @@ function spendOf(r){
 }
 
 /* ---------- KPI ---------- */
-function kpis(rs, its){
+function kpis(rs, its, prs){
   const sum = rs.reduce((a,r)=>a+spendOf(r),0); // «Расходы» — по фильтрам позиций
-  const rsum = rs.reduce((a,r)=>a+r.total,0);   // чековая сумма — для «Среднего чека»
-  const n = rs.length;
-  const big = rs.reduce((a,r)=>r.total>a.total?r:a, rs[0]||{total:0});
+  const pn = prs.length;
+  const rsum = prs.reduce((a,r)=>a+r.total,0);  // «Средний чек» — чеки периода:
+  const n = rs.length;                          // категория и поиск на него не влияют
+  const big = prs.reduce((a,r)=>r.total>a.total?r:a, prs[0]||{total:0});
   const days = new Set(rs.map(r=>r.d)).size || 1;
   // месяцы в ТЕКУЩЕЙ ВЫБОРКЕ, а не во всём периоде: раньше при фильтре «январь»
   // KPI делил январские чеки на 12 месяцев и показывал «0,4 чеков в месяц»
@@ -131,7 +140,7 @@ function kpis(rs, its){
   const st = DATA.stats || {};
   const arr = [
     ['Расходы', money0(sum), `${n} ${plural(n,['чек','чека','чеков'])} · ${its.length} ${plural(its.length,['позиция','позиции','позиций'])}`],
-    ['Средний чек', money0(n?rsum/n:0), `максимум ${money0(big.total)} · ${ruDate(big.d)}`],
+    ['Средний чек', money0(pn?rsum/pn:0), `максимум ${money0(big.total)} · ${ruDate(big.d)}`],
     ['Чеков в месяц', num(n/monSel,1), `за ${monSel} ${plural(monSel,['месяц','месяца','месяцев'])} в выборке`],
     ['Покупок в день', num(n/days,2), `в ${days} ${plural(days,['день','дня','дней'])} с покупками`],
   ];
@@ -263,11 +272,13 @@ function catChart(rs, its){
   host.appendChild(lg);
 }
 /* ---------- средний чек линией ---------- */
-function avgChart(rs){
+/* Средний чек по месяцам. Приходит prs — чеки периода без фильтров позиций:
+   выбор категории или поиск не меняют график (метрика посещения магазина). */
+function avgChart(prs){
   const host=document.getElementById('ch-avg'); host.innerHTML='';
   const { keys } = winMonths(); // окно фильтра: вне его месяцы не показываем — нули врут
   const agg={}; keys.forEach(m=>agg[m]={s:0,n:0});
-  rs.forEach(r=>{ (agg[r.m]=agg[r.m]||{s:0,n:0}); agg[r.m].s+=r.total; agg[r.m].n++; });
+  prs.forEach(r=>{ (agg[r.m]=agg[r.m]||{s:0,n:0}); agg[r.m].s+=r.total; agg[r.m].n++; });
   // месяц без чеков — не «средний чек 0», а отсутствие данных: линию по нему
   // не строим (в «Расходы по месяцам» нули уместны, здесь — нет)
   const ks=keys.filter(k=>agg[k].n>0);
@@ -600,10 +611,11 @@ function render({keepPage=false}={}){
   renderActiveFilters();
   if (!keepPage) state.page = 1; // смена фильтров/сортировки — на первую страницу
   const rs = filtered(), its = itemsOf(rs); // позиции считаем один раз и раздаём ниже
+  const prs = filteredPeriod();            // чеки периода — база «Среднего чека»
   document.getElementById('emptybox').style.display = rs.length? 'none':'block';
   document.getElementById('emptyreset').onclick = resetFilters;
-  kpis(rs, its);
-  monthChart(rs); catChart(rs, its); avgChart(rs); placeChart(rs); hoursChart(rs);
+  kpis(rs, its, prs);
+  monthChart(rs); catChart(rs, its); avgChart(prs); placeChart(rs); hoursChart(rs);
   topItems(rs, its); receiptsTable(rs);
   infl(rs, its);
 }
