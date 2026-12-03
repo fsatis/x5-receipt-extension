@@ -18,6 +18,9 @@ if (!DATA || !DATA.receipts) { const c = document.getElementById('cnt'); if (c) 
 const C = {pal: ['#56b4e9','#e69f00','#009e73','#f0e442','#0072b2','#d55e00','#cc79a7','#2dd4bf','#a78bfa','#f87171','#fbbf24','#34d399','#60a5fa','#fb923c','#22d3ee','#e879f9','#94a3b8']};
 const money0 = v => Math.round(v).toLocaleString('ru-RU') + ' ₽';
 const num = (v,d=0) => Number(v).toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
+/* Цена товара: круглые остаются круглыми (459 ₽), копеечные не округляются
+   вверх — 39,90 ₽, а не «40 ₽» (для KPI-сумм есть money0) */
+const price = v => num(v, v % 1 ? 2 : 0) + ' ₽';
 const ruDate = s => s ? s.split('-').reverse().join('.') : '';
 const med = a => { if(!a.length) return 0; const b=[...a].sort((x,y)=>x-y); const m=b.length>>1;
   return b.length%2 ? b[m] : (b[m-1]+b[m])/2; };
@@ -133,6 +136,11 @@ function kpis(rs, its, prs){
   const rsum = prs.reduce((a,r)=>a+r.total,0);  // «Средний чек» — чеки периода:
   const n = rs.length;                          // категория и поиск на него не влияют
   const big = prs.reduce((a,r)=>r.total>a.total?r:a, prs[0]||{total:0});
+  // самый дорогой/дешёвый товар — по ЦЕНЕ ЗА ЕДИНИЦУ среди позиций, прошедших
+  // фильтры категории/поиска (в отличие от «Среднего чека», это про товары)
+  const priced = its.filter(i=>i.p>0);
+  const pricey = priced.reduce((a,i)=> a && a.p>=i.p ? a : i, null);
+  const cheapo = priced.reduce((a,i)=> a && a.p<=i.p ? a : i, null);
   const days = new Set(rs.map(r=>r.d)).size || 1;
   // месяцы в ТЕКУЩЕЙ ВЫБОРКЕ, а не во всём периоде: раньше при фильтре «январь»
   // KPI делил январские чеки на 12 месяцев и показывал «0,4 чеков в месяц»
@@ -141,6 +149,9 @@ function kpis(rs, its, prs){
   const arr = [
     ['Расходы', money0(sum), `${n} ${plural(n,['чек','чека','чеков'])} · ${its.length} ${plural(its.length,['позиция','позиции','позиций'])}`],
     ['Средний чек', money0(pn?rsum/pn:0), `максимум ${money0(big.total)} · ${ruDate(big.d)}`],
+    ['Самый дорогой товар', pricey?price(pricey.p):'—',
+      pricey?`${esc(pricey.n)} · ${ruDate(pricey.d)}`:'нет позиций',
+      cheapo?`самый дешёвый: ${price(cheapo.p)} · ${esc(cheapo.n)}`:''],
     ['Чеков в месяц', num(n/monSel,1), `за ${monSel} ${plural(monSel,['месяц','месяца','месяцев'])} в выборке`],
     ['Покупок в день', num(n/days,2), `в ${days} ${plural(days,['день','дня','дней'])} с покупками`],
   ];
@@ -153,13 +164,14 @@ function kpis(rs, its, prs){
     arr.push(['Сэкономлено на акциях', money0(st.discount),
               `${num(st.discount/(st.regular_total||1)*100,1)}% от цены без скидок`]);
   const tips = {
+    'Самый дорогой товар': 'Максимальная цена за единицу среди позиций, прошедших фильтры категории и поиска. Мелким шрифтом — самый дешёвый товар.',
     'Баллы X5 начислено': 'Баллы, начисленные за покупки. «Списано» — потрачено на оплату покупок.',
     'Оплачено баллами': 'Часть суммы чеков, оплаченная баллами. Не является скидкой и не учитывается в «Сэкономлено».',
     'Сэкономлено на акциях': 'Разница между суммой без скидок и оплаченной суммой. Рассчитывается по всем чекам периода.',
   };
   const html = arr;
-  document.getElementById('kpis').innerHTML = html.map(([l,v,n])=>
-    `<div class="kpi"${tips[l]?` title="${tips[l]}"`:''}><div class="l">${l}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join('');
+  document.getElementById('kpis').innerHTML = html.map(([l,v,n,n2])=>
+    `<div class="kpi"${tips[l]?` title="${tips[l]}"`:''}><div class="l">${l}</div><div class="v">${v}</div><div class="n">${n}</div>${n2?`<div class="n2">${n2}</div>`:''}</div>`).join('');
 }
 
 /* ---------- бар-чарт по месяцам ---------- */
