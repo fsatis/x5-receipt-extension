@@ -158,6 +158,12 @@ input::placeholder{color:var(--dim)}
          border:1px solid transparent;transition:color .12s,background .12s}
 .navlink:hover{color:var(--fg);background:var(--line2)}
 .navlink.on{color:var(--acc);background:var(--accent-dim);border-color:var(--accent-line)}
+/* «Выгрузка CSV» в меню: прижата к правому краю, оттенок акцентный —
+   отличается и от нейтральных пунктов меню, и от серых pill-кнопок */
+.navcsv{margin-left:auto;background:var(--accent-dim);border:1px solid var(--accent-line);color:var(--acc);
+        font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:8px;cursor:pointer;white-space:nowrap;
+        transition:background .12s,color .12s}
+.navcsv:hover{background:var(--acc);color:#fff;border-color:var(--acc)}
 h2{scroll-margin-top:64px}
 
 .toast{display:flex;align-items:center;gap:9px;background:var(--card);border:1px solid var(--line);
@@ -226,6 +232,7 @@ body.data-missing #errbox{display:flex}
     <a href="#sec-prices" class="navlink">Цены</a>
     <a href="#sec-receipts" class="navlink">Чеки</a>
     <a href="#sec-insights" class="navlink">Наблюдения</a>
+    <button class="navcsv" id="csv">Выгрузка CSV</button>
   </nav>
 
   <div id="skeleton" aria-hidden="true">
@@ -252,7 +259,6 @@ body.data-missing #errbox{display:flex}
     <select id="month" aria-label="Период"></select>
     <select id="cat" aria-label="Категория"></select>
     <button class="pill" id="reset">Сбросить фильтры</button>
-    <button class="pill" id="csv">Выгрузка CSV</button>
   </div>
 
   <div id="emptybox" style="display:none;text-align:center;padding:36px 20px;color:var(--mut);margin-bottom:14px;
@@ -970,7 +976,7 @@ function boot(){
     `Данные: ${DATA.receipts.length} ${plural(DATA.receipts.length,['покупка','покупки','покупок'])} из истории X5 Клуб · `+
     `${DATA.receipts.reduce((a,r)=>a+r.items.length,0)} ${plural(DATA.receipts.reduce((a,r)=>a+r.items.length,0),['позиция','позиции','позиций'])} · `+
     `${DATA.months.length} ${plural(DATA.months.length,['месяц','месяца','месяцев'])} в периоде. Сформировано ${DATA.generated}.<br>`+
-    `Обновление: кнопка «Обновить» в попапе расширения загружает историю за заданную глубину месяцев. Выгрузка данных — кнопка «Выгрузка CSV» над графиками.`;
+    `Обновление: кнопка «Обновить» в попапе расширения загружает историю за заданную глубину месяцев. Выгрузка данных — кнопка «Выгрузка CSV» справа в меню разделов.`;
   const mSel=document.getElementById('month');
   mSel.innerHTML = '<option value="all">Все месяцы</option>' +
     DATA.months.map(m=>{const [y,mm]=m.split('-');return `<option value="${m}">${MON[+mm-1]} ${y}</option>`;}).join('');

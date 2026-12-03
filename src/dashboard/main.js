@@ -629,7 +629,7 @@ function boot(){
     `Данные: ${DATA.receipts.length} ${plural(DATA.receipts.length,['покупка','покупки','покупок'])} из истории X5 Клуб · `+
     `${DATA.receipts.reduce((a,r)=>a+r.items.length,0)} ${plural(DATA.receipts.reduce((a,r)=>a+r.items.length,0),['позиция','позиции','позиций'])} · `+
     `${DATA.months.length} ${plural(DATA.months.length,['месяц','месяца','месяцев'])} в периоде. Сформировано ${DATA.generated}.<br>`+
-    `Обновление: кнопка «Обновить» в попапе расширения загружает историю за заданную глубину месяцев. Выгрузка данных — кнопка «Выгрузка CSV» над графиками.`;
+    `Обновление: кнопка «Обновить» в попапе расширения загружает историю за заданную глубину месяцев. Выгрузка данных — кнопка «Выгрузка CSV» справа в меню разделов.`;
   const mSel=document.getElementById('month');
   mSel.innerHTML = '<option value="all">Все месяцы</option>' +
     DATA.months.map(m=>{const [y,mm]=m.split('-');return `<option value="${m}">${MON[+mm-1]} ${y}</option>`;}).join('');
