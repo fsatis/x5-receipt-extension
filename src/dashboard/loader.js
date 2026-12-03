@@ -144,13 +144,13 @@ function anomalies(recs, series) {
   // 7) скидки и баллы
   const disc = recs.filter((r) => r.discount);
   if (disc.length) {
-    const net = disc.map((r) => ({ r, n: (r.discount || 0) - (r.pointsPaid || 0) }));
+    const net = disc.map((r) => ({ r, n: r.discount || 0 })); // промо-скидка целиком: баллы — оплата, не скидка
     const dsum = net.reduce((s, x) => s + x.n, 0);
     const reg = disc.reduce((s, r) => s + (r.totalRegular ?? r.total ?? 0), 0);
     const best = net.reduce((a, b) => (b.n > a.n ? b : a));
     out.push({ lvl: "ok", icon: "🏷️",
       title: `Скидки по акциям: ${money(dsum)} (${Math.round(dsum / reg * 1000) / 10}% от цены без скидок)`,
-      text: `Учтено ${disc.length} ${plural(disc.length, ["чек", "чека", "чеков"])} без оплаты баллами; максимальная скидка — ${best.r.receiptDate}, ${best.r.brand}: ${money(best.n)} из ${money(best.r.totalRegular ?? best.r.total)}` });
+      text: `Учтено ${disc.length} ${plural(disc.length, ["чек", "чека", "чеков"])} с промо-скидками; оплата баллами — способ оплаты и в расчёт не входит; максимальная скидка — ${best.r.receiptDate}, ${best.r.brand}: ${money(best.n)} из ${money(best.r.totalRegular ?? best.r.total)}` });
   }
   const pts = recs.filter((r) => (r.pointsPaid || 0) > 0);
   if (pts.length) {
@@ -180,7 +180,11 @@ function buildData(recs) {
     generated: new Date().toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }),
     source: `X5 Клуб · ${recs.length} ${plural(recs.length, ["чек", "чека", "чеков"])}`,
     stats: {
-      discount: sum((r) => (r.discount || 0) - (r.pointsPaid || 0)),
+      // промо-скидка = amountRegular − amountPromo. Оплата баллами НЕ входит в
+      // неё: карта + баллы = amountPromo, это способ оплаты чека. Раньше здесь
+      // вычитался pointsPaid — экономия занижалась на всю сумму оплаты баллами
+      // и могла уйти в минус (скидка 45 ₽ минус баллы 459 ₽).
+      discount: sum((r) => r.discount),
       regular_total: sum((r) => r.totalRegular ?? r.total ?? 0),
       points_paid: sum((r) => r.pointsPaid),
       points_count: recs.filter((r) => (r.pointsPaid || 0) > 0).length,
