@@ -126,6 +126,10 @@ tr.open .chev{transform:rotate(90deg);color:var(--acc)}
 .chip,.tb,.fh,.pgbtn,.pill{background:var(--bg2);color:var(--fg);border:1px solid var(--line);border-radius:999px;
      padding:6px 13px;font-size:12.5px;cursor:pointer;font-family:inherit;transition:background .12s,border-color .12s,transform .1s}
 .chip.on,.tb.on,.fh.on,.pgbtn.on{background:var(--acc);color:#fff;border-color:transparent;font-weight:600}
+/* #reset стоит в той же строке, что и чипы пресетов (JS вставляет .chips в
+   .filters после селектов): берём их же размеры и margin-top — иначе на 2px
+   выше и «криво», поскольку выравнивание по центру считает и margin тоже */
+#reset{padding:5px 12px;font-size:12px;margin-top:10px}
 .chip:hover,.tb:hover,.fh:hover{background:var(--line2)}
 .chip:active,.tb:active,.fh:active,.pgbtn:active{transform:scale(.97)}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:none;box-shadow:var(--ring)}
@@ -261,7 +265,7 @@ body.data-missing #errbox{display:flex}
     <input id="q" placeholder="Поиск по товарам и магазинам…" aria-label="Поиск по товарам и магазинам">
     <select id="month" aria-label="Период"></select>
     <select id="cat" aria-label="Категория"></select>
-    <button class="pill" id="reset">Сбросить фильтры</button>
+    <button class="chip" id="reset">Сбросить фильтры</button>
   </div>
 
   <div id="emptybox" style="display:none;text-align:center;padding:36px 20px;color:var(--mut);margin-bottom:14px;
