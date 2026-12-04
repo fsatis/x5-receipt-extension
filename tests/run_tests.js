@@ -35,16 +35,22 @@ test("дата/время по Москве", () => {
   assert.equal(rec.receiptTime, "18:22");
 });
 test("суммы", () => {
-  assert.equal(rec.total, 489.9);
-  assert.equal(rec.totalRegular, 512.4);
-  assert.equal(rec.discount, 22.5);
+  assert.equal(rec.total, 212.37);          // карта: нетто строк (баллы уже вычтены)
+  assert.equal(rec.totalRegular, 255.97);
+  assert.equal(rec.discount, 20);           // только акция: 255.97 − 212.37 − 23.60 баллами
 });
 test("цена за единицу vs сумма строки", () => {
   const beer = rec.items[0];
-  assert.equal(beer.total, 583.92);          // сумма строки
-  assert.equal(beer.unitPrice, 72.99);       // цена за единицу
-  assert.equal(beer.qty, 8);
-  assert.equal(beer.discount, 80);           // 663.92 - 583.92
+  assert.equal(beer.total, 122.38);         // сумма строки нетто
+  assert.equal(beer.unitPrice, 72.99);      // РЕАЛЬНАЯ цена единицы (61.19 + 11.80 баллами)
+  assert.equal(beer.pricePaid, 61.19);      // нетто-цена X5 (как отдал API)
+  assert.equal(beer.qty, 2);
+  assert.equal(beer.discount, 20);          // 43.60 вычтено баллами, чистая акция — 20
+});
+test("реальная цена учитывает списание баллов построчно", () => {
+  assert.equal(rec.items[0].points, 23.6);  // 236 баллов /10 — ровно столько списано
+  assert.equal(rec.items[1].points, 0);     // строки без списания — поле есть, но 0
+  assert.equal(rec.items[1].unitPrice, 89.99);
 });
 test("оплата баллами из payments (₽, не ×10)", () => assert.equal(rec.pointsPaid, 23.6));
 test("начисление баллов /10", () => {
@@ -71,7 +77,7 @@ test("маркеры СТМ ([М+]/ТМ/ДП/М+) не ломают якорны
   assert.equal(normName("К.Ц.Печень говяжья зам.1кг"), "ПЕЧЕНЬ ГОВЯЖЬЯ ЗАМ.1КГ");
 });
 test("оплата картой/наличными из payments (карта лояльности — не card)", () => {
-  assert.equal(rec.card, 466.3);   // «Банковская карта» -466.30
+  assert.equal(rec.card, 212.37);   // «Банковская карта» -212.37
   assert.equal(rec.cash, null);    // наличных в чеке нет
 });
 test("нормализация имени", () => {

@@ -25,12 +25,14 @@ function monthsRange(recs) {
 }
 
 function buildSeries(recs, minPoints = 2, limit = 60) {
-  // чеки с оплатой баллами исключены — в них цены не реальные
+  // чеки с оплатой баллами участвуют: normalize() вернул реальную цену
+  // (цена строки + списанные баллы). Пропускаем только строки старых
+  // синхронизаций без i.points — там цена ещё нетто, как её отдал X5
   const by = new Map();
   for (const r of recs) {
-    if (r.pointsPaid > 0) continue;
     for (const i of r.items) {
       if (!i.unitPrice || i.unitPrice <= 0) continue;
+      if ((r.pointsPaid || 0) > 0 && i.points == null) continue;
       if (!by.has(i.normName)) by.set(i.normName, []);
       by.get(i.normName).push({ d: r.receiptDate, p: Math.round(i.unitPrice * 100) / 100,
                                 q: i.qty, name: i.name, c: i.category,
@@ -180,10 +182,8 @@ function buildData(recs) {
     generated: new Date().toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }),
     source: `X5 Клуб · ${recs.length} ${plural(recs.length, ["чек", "чека", "чеков"])}`,
     stats: {
-      // промо-скидка = amountRegular − amountPromo. Оплата баллами НЕ входит в
-      // неё: карта + баллы = amountPromo, это способ оплаты чека. Раньше здесь
-      // вычитался pointsPaid — экономия занижалась на всю сумму оплаты баллами
-      // и могла уйти в минус (скидка 45 ₽ минус баллы 459 ₽).
+      // промо-скидка: normalize() вычитает из неё списанные баллы, здесь
+      // остаются только акции (баллы показаны points_paid отдельной строкой)
       discount: sum((r) => r.discount),
       regular_total: sum((r) => r.totalRegular ?? r.total ?? 0),
       points_paid: sum((r) => r.pointsPaid),
@@ -208,6 +208,7 @@ function buildData(recs) {
       items: r.items.map((i) => ({
         n: i.name, q: i.qty || 1, p: i.unitPrice, t: i.total || 0, c: i.category,
         norm: i.normName, pr: i.priceRegular, disc: i.discount, plu: i.plu, u: i.unit,
+        pts: i.points,
       })),
     })),
     series: series.map((s) => ({ norm: s.norm, name: s.name, points: s.points })),

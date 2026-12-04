@@ -6,7 +6,7 @@
 
 
 
-export const LOGIC_VERSION = "x5-2026-12-02-cat23-markers";
+export const LOGIC_VERSION = "x5-2026-12-04-real-prices";
 
 export const NETWORK_BRANDS = { D: "Пятёрочка", S: "Перекрёсток", VK: "Виктория", SL: "Слата", VP: "Впрок" };
 
@@ -327,6 +327,65 @@ export function normalize(r) {
 
   const pointsPaid = Math.round((ptsPay || ptsMv / 10) * 100) / 100;
 
+  // ---------- списание баллов по строкам ----------
+  // X5 вычитает баллы из pricePromo КАЖДОЙ строки, поэтому «реальная» цена
+  // позиции = цена строки + списанные по ней баллы (вода 45.99 − 45.90 = 0.09
+  // при списании 459 баллов). Точная сумма по товару — в loyaltyMovementsPlu
+  // (баллы /10 = рубли, как и bonus). Если движений нет, а баллы списывались —
+  // делим pointsPaid пропорционально суммам строк (запасной вариант).
+  const ptsByPlu = new Map();
+  for (const m of r.loyaltyMovementsPlu || []) {
+    if (String(m.operationType) !== "PAYMENT") continue;
+    if (m.currencyId != null && String(m.currencyId) !== "3") continue; // 3 = баллы
+    const k = String(m.pluId || "");
+    if (!k) continue;
+    ptsByPlu.set(k, (ptsByPlu.get(k) || 0) + Math.abs(toNum(m.amount) || 0));
+  }
+
+  const ptsWeight = (it) => {
+    const line = it.total != null ? it.total : (it.priceRegular || 0) * (it.qty || 1);
+    return line > 0 ? line : 1;
+  };
+  // деление суммы баллов по строкам одного PLU: остаток уходит в последнюю
+  // строку, чтобы сумма не «терялась» на округлениях
+  const assignPts = (group, rubTotal) => {
+    if (!group.length || !(rubTotal > 0)) return;
+    const ws = group.map(ptsWeight);
+    const wsum = ws.reduce((a, b) => a + b, 0);
+    let acc = 0;
+    group.forEach((it, i) => {
+      const share = i === group.length - 1
+        ? Math.round((rubTotal - acc) * 100) / 100
+        : Math.round((rubTotal * ws[i]) / wsum * 100) / 100;
+      acc = Math.round((acc + share) * 100) / 100;
+      it.points = share;
+    });
+  };
+
+  if (ptsByPlu.size) {
+    const groups = new Map();
+    for (const it of items) {
+      const k = String(it.plu || "");
+      if (!k || !ptsByPlu.has(k)) continue;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(it);
+    }
+    for (const [k, group] of groups) assignPts(group, ptsByPlu.get(k) / 10);
+  } else if (pointsPaid > 0 && items.length) {
+    assignPts(items, pointsPaid);
+  }
+
+  for (const it of items) {
+    const pts = it.points || 0;
+    it.points = Math.round(pts * 100) / 100; // поле есть у ВСЕХ строк (0 — если не платили баллами)
+    if (pts <= 0) continue;
+    // unitPrice — теперь РЕАЛЬНАЯ цена (до списания баллов); pricePaid хранит
+    // нетто-цену, как её отдал X5
+    if (it.unitPrice != null) it.unitPrice = Math.round((it.unitPrice + pts / (it.qty || 1)) * 100) / 100;
+    // скидка строки — только акция: баллы это способ оплаты, не экономия
+    if (it.discount != null) it.discount = Math.round((it.discount - pts) * 100) / 100;
+  }
+
 
 
   // оплата картой/наличными — по названиям платежей X5. «Оплата картой лояльности» (код 3208)
@@ -387,7 +446,10 @@ export function normalize(r) {
 
     total, totalRegular: reg,
 
-    discount: reg != null && total != null ? Math.round((reg - total) * 100) / 100 : null,
+    // промо-скидка: amountRegular − amountPromo включает списанные баллы
+    // (X5 вычел их из строк), поэтому баллы вычитаем — в «Сэкономлено на акциях»
+    // должны быть только акции, баллы и так показаны отдельной карточкой
+    discount: reg != null && total != null ? Math.round((reg - total - pointsPaid) * 100) / 100 : null,
 
     fd: r.checkNum ? String(r.checkNum) : null,
 

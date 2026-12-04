@@ -11,24 +11,33 @@ const receipt = {
   title: "Покупка в Пятёрочке",
   storeId: "38AW",
   storeAddress: "г. Уфа г. Дорога Жизни, 46",
-  amountRegular: "512.40",
-  amountPromo: "489.90",
+  amountRegular: "255.97",
+  amountPromo: "212.37",
   checkNum: "231",
   fiscalNum: "2216229",
   ofdurl: "https://ofd.ru/1",
   payments: [
     { code: "3208", name: "Оплата картой лояльности", value: "-23.60" },
-    { code: "1", name: "Банковская карта", value: "-466.30" },
+    { code: "1", name: "Банковская карта", value: "-212.37" },
   ],
   loyaltyMovementsOperation: [
     { amount: "-236", currencyName: "баллы", operationName: "Оплата баллами" },
     { amount: "359", currencyName: "баллы", operationName: "Начисление баллов" },
   ],
+  // списание баллов ПОСТРОЧНО (баллы /10 = рубли): пиво «оплачено» баллами
+  // на 23,60 ₽ — как в живых ответах X5 (loyaltyMovementsPlu)
+  loyaltyMovementsPlu: [
+    { operationName: "Оплата покупки", operationType: "PAYMENT", amount: "-236",
+      currencyId: 3, currencyName: "баллы", pluId: "12345" },
+  ],
   items: [
-    { name: "Пиво Чисто Питерское Барное св. 0.45л", quantity: 8, pricePromo: "583.92",
-      priceRegular: "663.92", priceItem: "72.99", weightUomCode: "шт", pluId: "12345" },
+    // регуляр 165.98 (2×82.99) − акция 20.00 = 145.98 − баллы 23.60 = нетто 122.38
+    { name: "Пиво Чисто Питерское Барное св. 0.45л", quantity: 2, pricePromo: "122.38",
+      priceRegular: "165.98", priceItem: "61.19", weightUomCode: "шт", pluId: "12345",
+      percentPromo: "-43.60" },
     { name: "Молоко САРАФ. 2.5% 930мл", quantity: 1, pricePromo: "89.99",
-      priceRegular: "89.99", priceItem: "89.99", weightUomCode: "шт", pluId: "23456" },
+      priceRegular: "89.99", priceItem: "89.99", weightUomCode: "шт", pluId: "23456",
+      percentPromo: "0.00" },
   ],
 };
 const payload = { additionalReceiptsResponse: [receipt], isNewData: true };

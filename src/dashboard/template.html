@@ -334,7 +334,9 @@ body.data-missing #errbox{display:flex}
     <h2>Ключевые товары по расходам</h2>
     <div class="hint">за выбранный период</div>
     <div class="scroll" style="max-height:420px"><table id="topItems"><thead><tr>
-      <th>Товар</th><th class="num">Кол-во</th><th class="num">Сумма</th><th class="num">Ср. цена</th>
+      <th>Товар</th><th class="num">Кол-во</th>
+      <th class="num" title="Реально оплачено по чекам за период (баллы не включены)">Сумма</th>
+      <th class="num" title="Реальная цена единицы — до списания баллами">Ср. цена</th>
     </tr></thead><tbody></tbody></table></div>
   </div>
 
@@ -360,6 +362,11 @@ body.data-missing #errbox{display:flex}
 <script>
 (function(){
 const DATA = __DATA__;
+
+
+
+
+
 
 
 
@@ -842,12 +849,16 @@ function anoms(){
 function topItems(rs, its){
   const tb=document.querySelector('#topItems tbody');
   const agg={};
-  its.forEach(i=>{const k=i.norm; (agg[k]=agg[k]||{n:i.n,q:0,s:0,c:i.c}).q+=i.q; agg[k].s+=i.t;});
+  // Сумма (s) — реально оплачено по чекам; Ср. цена — из РЕАЛЬНЫХ цен (p,
+  // до списания баллов): баллы списаны ранее, в «расходы» они не входят,
+  // а цена единицы должна быть честной (иначе строки с баллами дают 0,09 ₽)
+  its.forEach(i=>{const k=i.norm; (agg[k]=agg[k]||{n:i.n,q:0,s:0,r:0,c:i.c}).q+=i.q;
+    agg[k].s+=i.t; agg[k].r+=(i.p!=null?(i.q||1)*i.p:(i.t||0));});
   const rows=Object.entries(agg).sort((a,b)=>b[1].s-a[1].s).slice(0,40);
   tb.innerHTML = rows.map(([k,v])=>`<tr class="toprow" data-norm="${esc(k)}" title="Нажмите, чтобы открыть график цены товара">
     <td style="font-size:12px" title="${esc(v.n)}"><span style="display:inline-block;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom">${esc(v.n)}</span><span class="cat-tag">${esc(v.c)}</span></td>
     <td class="num">${v.q.toFixed(v.q%1?2:0)}</td><td class="num">${num(v.s)}</td>
-    <td class="num" style="color:var(--mut)">${num(v.s/v.q,2)}</td></tr>`).join('')
+    <td class="num" style="color:var(--mut)">${num(v.q?v.r/v.q:0,2)}</td></tr>`).join('')
     || '<tr><td colspan="4" class="muted">Нет данных по выбранным фильтрам</td></tr>';
   // кросс-линк: клик по товару открывает его график цены (товар берётся только из series —
   // с историей повторных покупок; иначе графика не будет)
@@ -890,7 +901,7 @@ function receiptsTable(rs){
     if(!open) return head;
     const rows = r.items.map(i=>`<div class="item">
         <span class="nm">${esc(i.n)}<span class="cat-tag">${esc(i.c)}</span></span>
-        <span class="qt">${i.q%1?i.q.toFixed(3):i.q} × ${i.p!=null?num(i.p,2):'—'}${(i.pr&&i.p&&i.pr>i.p+0.001)?` <s style="color:var(--dim)">${num(i.pr,2)}</s>`:''}</span>
+        <span class="qt">${i.q%1?i.q.toFixed(3):i.q} × ${i.p!=null?num(i.p,2):'—'}${(i.pr&&i.p&&i.pr>i.p+0.001)?` <s style="color:var(--dim)">${num(i.pr,2)}</s>`:''}${(i.pts||0)>0?` <span style="font-size:10.5px;color:var(--dim)" title="списано баллами при оплате чека">−${num(i.pts,2)} баллами</span>`:''}</span>
         <span class="pr">${num(i.t,2)}</span></div>`).join('');
   const pays = [r.card?`карта ${num(r.card,2)}`:'', r.cash?`нал. ${num(r.cash,2)}`:'', (r.ppaid||0)>0?`баллы ${num(r.ppaid,2)}`:'']
       .filter(Boolean).join(', ');  // card/cash заполняются normalize() из payments X5, баллы — из pointsPaid
@@ -918,14 +929,14 @@ function csvExport(){
   const rs = filtered();
   const head = ['Дата','Время','Магазин','Точка','Позиций','Чек: сумма','Чек: без скидок','Чек: скидка',
                 'Оплачено баллами','Баллы начислено','Баллы списано',
-                'Товар','Кол-во','Ед.','Цена за ед.','Строка: сумма','Строка: скидка','Категория'];
+                'Товар','Кол-во','Ед.','Цена за ед.','Строка: сумма','Строка: скидка','Строка: списано баллами','Категория'];
   const rows = [head];
   for (const r of rs){
     const base = [r.d, r.t||'', r.brand||'', r.place||'', r.items.length,
       csvNum(r.total), csvNum(r.reg), csvNum(r.disc), csvNum(r.ppaid), csvNum(r.bonus), csvNum(r.bspent)];
     if (!r.items.length) rows.push([...base, '', '', '', '', '', '', '', '']);
     for (const i of r.items)
-      rows.push([...base, i.n, csvNum(i.q), i.u||'шт', csvNum(i.p), csvNum(i.t), csvNum(i.disc), i.c]);
+      rows.push([...base, i.n, csvNum(i.q), i.u||'шт', csvNum(i.p), csvNum(i.t), csvNum(i.disc), csvNum(i.pts), i.c]);
   }
   // BOM, чтобы Excel открывал файл как UTF-8; разделитель ';' и запятые в числах — под русскую локаль
   const csv = '\ufeff' + rows.map(r=>r.map(csvCell).join(';')).join('\r\n');
