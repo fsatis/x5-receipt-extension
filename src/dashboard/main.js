@@ -453,18 +453,20 @@ function infl(rs, its){
   const view = state.infDir===1 ? inflated : defl;
   const rerender = () => { const cur=filtered(); infl(cur, itemsOf(cur)); }; // пересчёт только блока
   host.innerHTML = `
-    <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px">
-      <div><div class="kpi" style="padding:10px 14px"><div class="l">Индекс корзины</div>
+    <div style="display:flex;gap:16px;margin-bottom:12px">
+      <div style="flex:1 1 0;min-width:0"><div class="kpi" style="padding:10px 14px;height:100%"><div class="l">Индекс корзины</div>
         <div class="v" style="font-size:20px;color:${pctCol(idx)}">${idx>0?'+':''}${num(idx,1)}%</div>
         <div class="n" style="font-size:10.5px;margin-top:2px">вес: доля в тратах базового периода</div></div></div>
-      <div><div class="kpi" style="padding:10px 14px"><div class="l">Медиана по товарам</div>
+      <div style="flex:1 1 0;min-width:0"><div class="kpi" style="padding:10px 14px;height:100%"><div class="l">Медиана по товарам</div>
         <div class="v" style="font-size:20px;color:${pctCol(avg)}">${avg>0?'+':''}${num(avg,1)}%</div>
         <div class="n" style="font-size:10.5px;margin-top:2px">${zeros} из ${diffs.length} позиций — цена не менялась</div></div></div>
-      <div><div class="kpi" style="padding:10px 14px"><div class="l">Подорожали >2%</div>
+    </div>
+    <div style="display:flex;gap:16px;margin-bottom:10px">
+      <div style="flex:1 1 0;min-width:0"><div class="kpi" style="padding:10px 14px;height:100%"><div class="l">Подорожали >2%</div>
         <div class="v" style="font-size:20px;color:var(--bad)">${inflated.length}<span style="font-size:12px;color:var(--mut)"> / ${diffs.length}</span></div></div></div>
-      <div><div class="kpi" style="padding:10px 14px"><div class="l">Подешевели >2%</div>
+      <div style="flex:1 1 0;min-width:0"><div class="kpi" style="padding:10px 14px;height:100%"><div class="l">Подешевели >2%</div>
         <div class="v" style="font-size:20px;color:var(--ok)">${defl.length}<span style="font-size:12px;color:var(--mut)"> / ${diffs.length}</span></div></div></div>
-      <div><div class="kpi" style="padding:10px 14px"><div class="l">В пределах ±2%</div>
+      <div style="flex:1 1 0;min-width:0"><div class="kpi" style="padding:10px 14px;height:100%"><div class="l">В пределах ±2%</div>
         <div class="v" style="font-size:20px;color:var(--mut)">${neutral.length}<span style="font-size:12px;color:var(--mut)"> / ${diffs.length}</span></div>
         <div class="n" style="font-size:10.5px;margin-top:2px">из них ${zeros} — цена не менялась</div></div></div>
     </div>
@@ -472,12 +474,12 @@ function infl(rs, its){
       <button class="chip${state.infDir===1?' on':''}" data-dir="1" style="padding:5px 12px;font-size:12px">Лидеры роста</button>
       <button class="chip${state.infDir===-1?' on':''}" data-dir="-1" style="padding:5px 12px;font-size:12px">Лидеры падения</button>
     </div>
-    <div class="scroll" style="max-height:230px"><table><thead><tr>
+    <div class="scroll" style="max-height:420px"><table><thead><tr>
       <th>Товар</th><th>Период</th><th class="num">Было</th><th class="num">Стало</th>
       <th class="num" id="inflSort" style="cursor:pointer" title="переключатель: лидеры роста / лидеры падения">Δ ${state.infDir===1?'▲':'▼'}</th></tr></thead><tbody>
       ${diffs.length
         ? (view.length
-          ? view.slice(0,14).map(d=>`<tr title="сравнение первой и последней покупки · покупок: ${d.q}"><td style="font-size:12px">${esc(d.name)}<span class="cat-tag">${d.q}×</span></td>
+          ? view.slice(0,30).map(d=>`<tr title="сравнение первой и последней покупки · покупок: ${d.q}"><td style="font-size:12px">${esc(d.name)}<span class="cat-tag">${d.q}×</span></td>
             <td style="font-size:11px;color:var(--mut);white-space:nowrap">${ruDate(d.from)} → ${ruDate(d.to)}</td>
             <td class="num" style="color:var(--mut)">${num(d.pa,2)}</td>
             <td class="num">${num(d.pb,2)}</td>
