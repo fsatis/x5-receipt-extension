@@ -840,7 +840,20 @@ const aicon = (n) => {
 };
 function anoms(){
   const host=document.getElementById('anoms');
-  host.innerHTML = DATA.anomalies.map(a=>`<div class="a ${a.lvl}">
+  // Пересчёт по периоду фильтра (дни/месяц — как KPI; категория и поиск не
+  // влияют, чтобы «доля алкоголя» и дубли не считались на обрезанной выборке).
+  // Мост __X5_ANOM__ даёт loader.js; если его нет (внешняя вставка шаблона) —
+  // берём готовый список из DATA.
+  const A=globalThis.__X5_ANOM__;
+  let list=DATA.anomalies;
+  if(A&&A.recs&&A.recs.length){
+    const minD=state.days?new Date(Date.now()-state.days*86400000).toISOString().slice(0,10):null;
+    const recs=A.recs.filter(r=>
+      (state.month==='all'||r.receiptDate.slice(0,7)===state.month)&&
+      (!minD||r.receiptDate>=minD));
+    list=recs.length?A.anomalies(recs,A.buildSeries(recs)):[];
+  }
+  host.innerHTML = list.map(a=>`<div class="a ${a.lvl}">
     <div class="ic" style="display:flex;align-items:center">${aicon(a.icon)}</div><div><div class="tt">${esc(a.title)}</div><div class="dd">${esc(a.text)}</div></div></div>`).join('')
     || '<div class="muted">Отклонений не выявлено.</div>';
 }
@@ -1010,6 +1023,7 @@ function render({keepPage=false}={}){
   monthChart(rs); catChart(rs, its); avgChart(prs); placeChart(rs); hoursChart(rs);
   topItems(rs, its); receiptsTable(rs);
   infl(rs, its);
+  anoms(); // пересчёт наблюдений: только период (дни/месяц), см. anoms()
 }
 function boot(){
   if (!DATA || !DATA.receipts || !DATA.period) return; // данные ещё не доехали — setInterval повторит boot()
@@ -1055,7 +1069,7 @@ function boot(){
     };
   });
   paintSort();
-  priceChart(); anoms(); render();
+  priceChart(); render(); // наблюдения отдаёт render() → anoms()
 }
 __X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); const c = document.getElementById('cnt'); if (c) c.textContent = '— ошибка отрисовки дашборда: ' + e.message; }
 

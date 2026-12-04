@@ -70,7 +70,7 @@ function anomalies(recs, series) {
   const hikes = [];
   for (const s of series) {
     const pr = s.points.map((p) => p.p);
-    if (pr.length < 2) continue;
+    if (pr.length < 3) continue; // 2 точки: сравнение с одной прошлой ценой — шум
     const prevMed = median(pr.slice(0, -1));
     const last = pr[pr.length - 1];
     if (prevMed && last > prevMed * 1.15)
@@ -105,11 +105,12 @@ function anomalies(recs, series) {
       const sameFd = a.fd && a.fd === b.fd;
       if (sameTotal || sameFd)
         out.push({ lvl: "bad", icon: "♻️", title: "Возможен дубль чека",
-          text: `${ruDate(a.receiptDate)}, ${a.receiptTime || ""} и ${b.receiptTime || ""} — ${a.brand}; суммы совпадают: ${money(a.total)}` });
+          text: `${ruDate(a.receiptDate)}, ${a.receiptTime || ""} и ${b.receiptTime || ""} — ${a.brand}; ` +
+                (sameTotal ? `суммы совпадают: ${money(a.total)}` : `совпадают фискальные данные (ФД ${a.fd})`) });
     }
 
   // 4) поздние покупки
-  const late = recs.filter((r) => r.receiptTime && r.receiptTime >= "22:00");
+  const late = recs.filter((r) => (r.receiptTime || "").padStart(5, "0") >= "22:00"); // padStart: «9:05» не станет «после 22:00»
   if (late.length)
     out.push({ lvl: "info", icon: "🌙",
       title: `${late.length} ${plural(late.length, ["чек", "чека", "чеков"])} после 22:00 — ${money(late.reduce((s, r) => s + (r.total || 0), 0))}`,
@@ -158,7 +159,7 @@ function anomalies(recs, series) {
   if (pts.length) {
     const psum = pts.reduce((s, r) => s + r.pointsPaid, 0);
     out.push({ lvl: "info", icon: "🪙", title: `Баллами оплачено ${money(psum)} в ${pts.length} ${plural(pts.length, ["чеке", "чеках", "чеках"])}`,
-      text: "В таких чеках цена позиции — остаток к оплате, а не фактическая цена; поэтому они исключены из истории цен" });
+      text: "Списанные баллы добавлены к цене строки — цена остаётся реальной (до списания), поэтому такие чеки участвуют в истории цен наравне с остальными" });
   }
   const be = recs.reduce((s, r) => s + (r.bonus || 0), 0);
   const bs = recs.reduce((s, r) => s + (r.bonusSpent || 0), 0);
@@ -221,6 +222,9 @@ async function init() {
   if (globalThis.__X5_BOOTED__) return;
   globalThis.__X5_BOOTED__ = 1;
   const recs = await loadAll();
+  // мост для main.js: наблюдения пересчитываются при смене периода фильтра
+  // (сырые чеки той же формы, что уходили в buildData)
+  globalThis.__X5_ANOM__ = { recs, anomalies, buildSeries };
   // CSP расширения (script-src 'self') блокирует inline-скрипт шаблона,
   // поэтому используем prepared-версию шаблона: скрипт вынесен в main.js,
   // данные передаются через globalThis.__X5_DATA__ (window сохраняется при document.open)
