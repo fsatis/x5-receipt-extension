@@ -445,42 +445,52 @@ function infl(rs, its){
   // Индекс корзины (Ласпейреса): Σ(базовые траты × ценовое отношение) / Σбазовых трат.
   // Вес — траты БАЗОВОГО (первого) периода: по сумме за весь период получился бы
   // индекс Пааше — дорогие товары покупали реже и их рост занизился бы.
-  // Медиана остаётся отдельной карточкой: она честно показывает «типичный товар»,
-  // но её 0% — не баг: 52 позиции вообще не изменили цену.
   const baseSum=diffs.reduce((s,d)=>s+d.base,0);
   const idx=baseSum? (diffs.reduce((s,d)=>s+d.base*(d.pb/d.pa),0)/baseSum-1)*100 : 0;
+  // цвет %: рост — красный, падение — зелёный, ноль — серый (0% не «достижение»)
+  const pctCol = v => Math.abs(v)<0.05 ? 'var(--mut)' : v>0 ? 'var(--bad)' : 'var(--ok)';
+  // строки таблицы: лидеры роста или лидеры падения — как в активной карточке
+  const view = state.infDir===1 ? inflated : defl;
+  const rerender = () => { const cur=filtered(); infl(cur, itemsOf(cur)); }; // пересчёт только блока
   host.innerHTML = `
     <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px">
       <div><div class="kpi" style="padding:10px 14px"><div class="l">Индекс корзины</div>
-        <div class="v" style="font-size:20px;color:var(--${idx>0?'bad':'ok'})">${idx>0?'+':''}${num(idx,1)}%</div>
+        <div class="v" style="font-size:20px;color:${pctCol(idx)}">${idx>0?'+':''}${num(idx,1)}%</div>
         <div class="n" style="font-size:10.5px;margin-top:2px">вес: доля в тратах базового периода</div></div></div>
       <div><div class="kpi" style="padding:10px 14px"><div class="l">Медиана по товарам</div>
-        <div class="v" style="font-size:20px;color:var(--${avg>0?'bad':'ok'})">${avg>0?'+':''}${num(avg,1)}%</div>
-        <div class="n" style="font-size:10.5px;margin-top:2px">${zeros} из ${diffs.length} позиций — без изменения цены</div></div></div>
-      <div><div class="kpi" style="padding:10px 14px"><div class="l">Подорожали</div>
-        <div class="v" style="font-size:20px">${inflated.length}<span style="font-size:12px;color:var(--mut)"> / ${diffs.length}</span></div></div></div>
-      <div><div class="kpi" style="padding:10px 14px"><div class="l">Подешевели</div>
+        <div class="v" style="font-size:20px;color:${pctCol(avg)}">${avg>0?'+':''}${num(avg,1)}%</div>
+        <div class="n" style="font-size:10.5px;margin-top:2px">${zeros} из ${diffs.length} позиций — цена не менялась</div></div></div>
+      <div><div class="kpi" style="padding:10px 14px"><div class="l">Подорожали >2%</div>
+        <div class="v" style="font-size:20px;color:var(--bad)">${inflated.length}<span style="font-size:12px;color:var(--mut)"> / ${diffs.length}</span></div></div></div>
+      <div><div class="kpi" style="padding:10px 14px"><div class="l">Подешевели >2%</div>
         <div class="v" style="font-size:20px;color:var(--ok)">${defl.length}<span style="font-size:12px;color:var(--mut)"> / ${diffs.length}</span></div></div></div>
-      <div><div class="kpi" style="padding:10px 14px"><div class="l">Без изменений ±2%</div>
-        <div class="v" style="font-size:20px;color:var(--mut)">${neutral.length}<span style="font-size:12px;color:var(--mut)"> / ${diffs.length}</span></div></div></div>
+      <div><div class="kpi" style="padding:10px 14px"><div class="l">В пределах ±2%</div>
+        <div class="v" style="font-size:20px;color:var(--mut)">${neutral.length}<span style="font-size:12px;color:var(--mut)"> / ${diffs.length}</span></div>
+        <div class="n" style="font-size:10.5px;margin-top:2px">из них ${zeros} — цена не менялась</div></div></div>
+    </div>
+    <div style="display:flex;gap:6px;margin-bottom:8px">
+      <button class="chip${state.infDir===1?' on':''}" data-dir="1" style="padding:5px 12px;font-size:12px">Лидеры роста</button>
+      <button class="chip${state.infDir===-1?' on':''}" data-dir="-1" style="padding:5px 12px;font-size:12px">Лидеры падения</button>
     </div>
     <div class="scroll" style="max-height:230px"><table><thead><tr>
       <th>Товар</th><th>Период</th><th class="num">Было</th><th class="num">Стало</th>
-      <th class="num" id="inflSort" style="cursor:pointer" title="сортировка по изменению">Δ ${state.infDir===1?'▲':'▼'}</th></tr></thead><tbody>
-      ${diffs.length ? diffs.slice(0,14).map(d=>`<tr title="сравнение первой и последней покупки · покупок: ${d.q}"><td style="font-size:12px">${esc(d.name)}<span class="cat-tag">${d.q}×</span></td>
-        <td style="font-size:11px;color:var(--mut);white-space:nowrap">${ruDate(d.from)} → ${ruDate(d.to)}</td>
-        <td class="num" style="color:var(--mut)">${num(d.pa,2)}</td>
-        <td class="num">${num(d.pb,2)}</td>
-        <td class="num" style="color:var(--${d.pct>0?'bad':'ok'})">${d.pct>0?'+':''}${num(d.pct,0)}%</td></tr>`).join('')
+      <th class="num" id="inflSort" style="cursor:pointer" title="переключатель: лидеры роста / лидеры падения">Δ ${state.infDir===1?'▲':'▼'}</th></tr></thead><tbody>
+      ${diffs.length
+        ? (view.length
+          ? view.slice(0,14).map(d=>`<tr title="сравнение первой и последней покупки · покупок: ${d.q}"><td style="font-size:12px">${esc(d.name)}<span class="cat-tag">${d.q}×</span></td>
+            <td style="font-size:11px;color:var(--mut);white-space:nowrap">${ruDate(d.from)} → ${ruDate(d.to)}</td>
+            <td class="num" style="color:var(--mut)">${num(d.pa,2)}</td>
+            <td class="num">${num(d.pb,2)}</td>
+            <td class="num" style="color:var(--${d.pct>0?'bad':'ok'})">${d.pct>0?'+':''}${num(d.pct,0)}%</td></tr>`).join('')
+          : `<tr><td colspan="5" class="muted">${state.infDir===1
+              ? 'По выбранным фильтрам нет подорожавших более чем на 2%'
+              : 'По выбранным фильтрам нет подешевевших более чем на 2%'}</td></tr>`)
         // пустая выборка (например, после фильтра по категории без повторных покупок):
         // пустая таблица без объяснения выглядит как сломанный блок
         : '<tr><td colspan="5" class="muted">По выбранным фильтрам нет товаров с повторными покупками — сравнение невозможно</td></tr>'}
       </tbody></table></div>`;
-  document.getElementById('inflSort').onclick = () => {
-    state.infDir *= -1;
-    // пересчитываем только инфляцию: таблица чеков и графики остаются как есть
-    const cur = filtered(); infl(cur, itemsOf(cur));
-  };
+  host.querySelectorAll('[data-dir]').forEach(b => b.onclick = () => { state.infDir = +b.dataset.dir; rerender(); });
+  document.getElementById('inflSort').onclick = () => { state.infDir *= -1; rerender(); };
 }
 /* ---------- аномалии ---------- */
 // inline SVG (Lucide-стиль) вместо эмодзи: шрифты эмодзи пляшут по ОС
