@@ -1,6 +1,6 @@
 // Синхронизация истории покупок X5 Клуб: fetch + turbo-stream -> normalize -> IndexedDB.
-// Порт x5_client.py + x5_sync.py. Cookie прикладывает сам браузер (host_permissions),
-// поэтому вся обвязка cookie/HAR из ПК-проекта здесь не нужна.
+// Cookie прикладывает сам браузер (host_permissions), поэтому хранить её отдельно
+// и подставлять в запросы вручную здесь не нужно.
 
 import { decode } from "../../vendor/turbo-stream.mjs";
 import { normalize, extractPayload, monthRanges, DEFAULT_NETWORKS, LOGIC_VERSION } from "./normalize.js";
@@ -225,7 +225,7 @@ async function putReceipt(db, rec) {
     getReq.onsuccess = () => {
       const status = getReq.result ? "upd" : "new";
       rStore.put(rec, rec.id);
-      // DELETE + insert позиций, как в ПК-проекте
+      // позиции чека: полный DELETE + insert (запись идемпотентна)
       const idx = iStore.index("receipt");
       const delReq = idx.openCursor(IDBKeyRange.only(rec.id));
       delReq.onsuccess = () => {
@@ -259,7 +259,7 @@ async function saveMeta(db, meta) {
   });
 }
 
-// ---------- выгрузка для дашборда: та же форма DATA, что в build_dashboard.py ----------
+// ---------- выгрузка для дашборда: форма DATA, которую ждёт шаблон ----------
 export async function loadAll() {
   const db = await openDb();
   const receipts = await new Promise((resolve, reject) => {

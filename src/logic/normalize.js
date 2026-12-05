@@ -1,8 +1,6 @@
-// Логика ПК-проекта D:\Hermes\gmail_receipts, перенесённая 1:1 на JS.
+// Логика нормализации ответов X5 в чеки и позиции + категоризация (RULES, norm_name).
 
-// Источники: x5_sync.py (normalize), categories.py (RULES, norm_name).
-
-// LOGIC_VERSION отслеживает, что порты не разошлись с Python-версией.
+// LOGIC_VERSION помечает версию логики: обновлять при любом изменении семантики.
 
 
 
@@ -14,11 +12,9 @@ export const DEFAULT_NETWORKS = "D,S,VK,SL,VP";
 
 
 
-// ---------- категории (categories.py, порядок важен: первое совпадение выигрывает) ----------
-
 // ---------- категории: 23-категорийная схема с приоритетом правил (первое совпадение выигрывает) ----------
 
-// Порт categorize.py из документа классификации (порядок строк идентичен;  -> lookahead, т.к. в JS \b
+// Правила из документа классификации (порядок строк идентичен;  -> lookahead, т.к. в JS \b
 
 // не видит кириллицу). Вход lowercased + ё->е + ъ->ь + схлопывание пробелов (как norm() в документе).
 
@@ -195,7 +191,7 @@ export function normName(name) {
 
 
 
-// ---------- normalize (x5_sync.py::normalize) ----------
+// ---------- normalize ----------
 
 function toNum(v) {
 
@@ -465,7 +461,7 @@ export function normalize(r) {
 
 
 
-// ---------- extract_payload (x5_client.py::extract_payload) ----------
+// ---------- extract_payload ----------
 
 export function extractPayload(obj) {
 
@@ -507,7 +503,7 @@ export function extractPayload(obj) {
 
 
 
-// ---------- month_ranges (x5_sync.py::month_ranges) ----------
+// ---------- month_ranges ----------
 
 export function monthRanges(from, to) {
 

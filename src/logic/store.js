@@ -1,4 +1,4 @@
-// IndexedDB-схема расширения: receipts / items / meta (аналог db.py).
+// IndexedDB-схема расширения: receipts / items / meta.
 import { LOGIC_VERSION } from "./normalize.js";
 
 const DB_NAME = "x5receipts";

@@ -1,12 +1,12 @@
-// Дашборд-страница расширения: собирает DATA из IndexedDB той же формы,
-// что build_dashboard.py, и подставляет в template.html (общий с ПК-проектом).
+// Дашборд-страница расширения: собирает DATA из IndexedDB в форме, которую ждёт
+// шаблон, и подставляет в template.html.
 import { loadAll } from "../logic/sync.js";
 import { category } from "../logic/normalize.js";
 import { getMeta } from "../logic/store.js";
 
 // Хелперы ниже (money/ruDate/plural/med) намеренно дублируются с main.js:
-// template.html должен оставаться самодостаточным (его вставляют и этот загрузчик,
-// и ПК-проект), поэтому общего модуля для него без сборщика не бывает.
+// template.html должен оставаться самодостаточным (его вставляет этот загрузчик
+// целиком), поэтому общего модуля для него без сборщика не бывает.
 function money(v) {
   return (v ?? 0).toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₽";
 }

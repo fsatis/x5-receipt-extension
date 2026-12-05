@@ -1,5 +1,5 @@
 // Перегенерация src/dashboard/main.js + template.extension.html из template.html.
-// Запускать после КАЖДОГО обновления template.html (например, из ПК-проекта).
+// Запускать после КАЖДОГО обновления template.html.
 // CSP расширения (script-src 'self') запрещает inline-скрипты: скрипт шаблона
 // выносится в отдельный файл, DATA передаётся через globalThis.__X5_DATA__.
 // template.html — ИСХОДНИК: ровно один inline-скрипт, `const DATA = __DATA__;`,

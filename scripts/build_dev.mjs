@@ -1,6 +1,6 @@
 // Собирает dev-стенд dev/index.html из src/dashboard/template.html + dev/fixture.json:
-// плейсхолдер `const DATA = __DATA__;` заменяется на данные фикстуры — тот же приём,
-// что у build_dashboard.py в ПК-проекте. Запуск: node scripts/build_dev.mjs
+// плейсхолдер `const DATA = __DATA__;` заменяется на данные фикстуры.
+// Запуск: node scripts/build_dev.mjs
 // Раньше скрипт ждал <script src="main.js"> в dashboard.html, но туда его кладёт
 // loader.js через document.write(template.extension.html) — стенд так не собирался.
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "fs";
