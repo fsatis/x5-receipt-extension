@@ -59,6 +59,16 @@ h1 span{color:var(--acc)}
 .kpi .v{font-family:var(--mono);font-size:22px;font-weight:600;margin-top:6px;letter-spacing:-.5px;
         font-variant-numeric:tabular-nums}
 .kpi .n{font-size:12px;color:var(--dim);margin-top:4px;line-height:1.4;overflow-wrap:anywhere}
+/* карточки «Изменение цен по корзине»: две строки ячеек одинаковой ширины и
+   высоты — вместо inline-стилей, которые раньше повторялись в каждой карточке */
+.irow{display:flex;gap:16px;margin-bottom:12px}
+.irow+.irow{margin-bottom:10px}
+.icell{flex:1 1 0;min-width:0}
+.kpi.fill{height:100%;padding:10px 14px}
+.kpi.fill .v{font-size:20px}
+.kpi.fill .n{font-size:10.5px;margin-top:2px}
+.vdim{font-size:12px;color:var(--mut)}   /* «/ 241» в счётчиках */
+.igap{display:flex;gap:6px;margin-bottom:8px}
 
 .grid{display:grid;gap:14px}
 .g2{grid-template-columns:1.35fr 1fr}.g2b{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1fr 1fr 1fr}

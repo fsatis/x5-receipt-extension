@@ -45,12 +45,43 @@ function niceNum(v, ceil) {
                     : (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10);
   return nice * mag;
 }
+/* Горизонтальная сетка оси Y с подписями (доли от «красивого» шага).
+   dash — штриховая линия, кроме нулевой (неполные месяцы в легенде) */
+function yGrid(svg, P, W, ih, ticks, fmt, {tickX = 6, dash = false} = {}) {
+  ticks.forEach(f => {
+    const y = P.t + ih - ih * f;
+    svg.appendChild(el('line', {x1:P.l, x2:W-P.r, y1:y, y2:y, class:'axis',
+      ...(dash ? {'stroke-dasharray': f ? '2 4' : '0'} : {})}));
+    const t = el('text', {x:P.l-tickX, y:y+3.5, class:'tick', 'text-anchor':'end'});
+    t.textContent = fmt(f);
+    svg.appendChild(t);
+  });
+}
 const NS = 'http://www.w3.org/2000/svg';
 const el = (t, a={}) => { const n = document.createElementNS(NS, t); for (const k in a) n.setAttribute(k, a[k]); return n; };
 // экранирование строк из чеков: названия товаров/адреса приходят из ответа X5
 // и не должны попадать в innerHTML сырыми (OWASP: инъекция в DOM расширения)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const state = {q:'', month:'all', cat:'all', open:new Set(), item:null, sort:{key:'d', dir:-1}, infDir:1};
+/* —— общие хелперы: раньше эти конструкты копипастились в каждом блоке —— */
+const $ = id => document.getElementById(id);
+const $q = sel => document.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+// Начало окна пресета «N дней» (или null) — одна формула на filtered(), winMonths() и anoms()
+const minDate = () => state.days
+  ? new Date(Date.now() - state.days * 86400000).toISOString().slice(0, 10) : null;
+/* SVG-заголовок — нативный тултип фигуры (раньше: el('title') + textContent + append) */
+const svgTitle = (node, text) => { const t = el('title'); t.textContent = text; node.appendChild(t); };
+/* Заглушка пустой таблицы: <tr><td colspan=N class="muted">…</td></tr> */
+const emptyRow = (cols, msg) => `<tr><td colspan="${cols}" class="muted">${msg}</td></tr>`;
+/* Цвет %: рост — красный, падение — зелёный, ноль — серый (0% не «достижение») */
+const pctCol = v => Math.abs(v) < 0.05 ? 'var(--mut)' : v > 0 ? 'var(--bad)' : 'var(--ok)';
+/* Единый билдер карточки KPI: и сетка KPI, и карточки инфляции собираются им.
+   cls — модификатор (.fill — растянуть на ячейку), vstyle — цвет значения */
+const kpiCard = ({l, v, n, title, cls = '', vstyle = ''}) =>
+  `<div class="kpi${cls ? ' ' + cls : ''}"${title ? ` title="${title}"` : ''}>` +
+  `<div class="l">${l}</div><div class="v"${vstyle ? ` style="${vstyle}"` : ''}>${v}</div>` +
+  (n ? `<div class="n">${n}</div>` : '') + `</div>`;
 // адрес без почтового индекса и региона: «188641, Ленинградская обл., Всеволожский р-н,
 // Всеволожск, Дорога Жизни, 12» → «Всеволожск, Дорога Жизни, 12» (полный — в title)
 const shortPlace = (s) => (s||'').split(',').map(x=>x.trim()).filter(Boolean)
@@ -72,7 +103,7 @@ function sortRows(rs){
    и график среднего чека считаются по ним: выбор категории или поиск не
    меняют метрику посещения магазина, меняется только её предмет. */
 function filteredPeriod(){
-  const minD = state.days ? new Date(Date.now()-state.days*86400000).toISOString().slice(0,10) : null;
+  const minD = minDate();
   return DATA.receipts.filter(r=>{
     if (state.month!=='all' && r.m!==state.month) return false;
     if (minD && r.d < minD) return false;
@@ -97,7 +128,7 @@ function filtered(){
    покупок рисуются нулём — это и есть «все месяцы выбранного фильтра».
    Формула окна та же, что в filtered(). */
 function winMonths(){
-  const from = state.days ? new Date(Date.now()-state.days*86400000).toISOString().slice(0,10) : DATA.period.from;
+  const from = minDate() || DATA.period.from;
   const to = state.days ? new Date().toISOString().slice(0,10) : DATA.period.to;
   const keys = [];
   let y = +from.slice(0,4), m = +from.slice(5,7);
@@ -190,13 +221,13 @@ function kpis(rs, its, prs){
     'Сэкономлено на акциях': 'Разница между суммой без скидок и оплаченной суммой по чекам выбранного периода (месяц или пресет) — только промо-скидки; оплата баллами способ оплаты и в расчёт не входит. На категорию и поиск не реагирует.',
   };
   const html = arr;
-  document.getElementById('kpis').innerHTML = html.map(([l,v,n])=>
-    `<div class="kpi"${tips[l]?` title="${tips[l]}"`:''}><div class="l">${l}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join('');
+  $('kpis').innerHTML =
+    html.map(([l,v,n]) => kpiCard({l, v, n, title: tips[l]})).join('');
 }
 
 /* ---------- бар-чарт по месяцам ---------- */
 function monthChart(rs){
-  const host = document.getElementById('ch-month'); host.innerHTML='';
+  const host = $('ch-month'); host.innerHTML='';
   const { keys, from, to } = winMonths();
   if (!keys.length){
     host.innerHTML = '<div class="hint">нет месяцев в выбранном периоде</div>';
@@ -218,17 +249,14 @@ function monthChart(rs){
   const max = Math.max(...keys.map(k=>agg[k].sum),1)*1.12;
   const svg = el('svg',{viewBox:`0 0 ${W} ${H}`, style:`min-width:${need}px`});
   const iw = W-P.l-P.r, ih = H-P.t-P.b;
-  const nt = niceNum(max, true); [0,.25,.5,.75,1].forEach(f=>{
-    const y = P.t+ih-ih*f;
-    svg.appendChild(el('line',{x1:P.l,x2:W-P.r,y1:y,y2:y,class:'axis','stroke-dasharray':f? '2 4':'0'}));
-    const t=el('text',{x:P.l-7,y:y+3.5,class:'tick','text-anchor':'end'}); t.textContent=num(nt*f); svg.appendChild(t);
-  });
+  const nt = niceNum(max, true);
+  yGrid(svg, P, W, ih, [0,.25,.5,.75,1], f => num(nt * f), {tickX:7, dash:true});
   const gap = iw/n, bw = Math.min(gap*0.66, 46);
   keys.forEach((k,i)=>{
     const v=agg[k].sum, h=ih*(v/max), x=P.l+gap*i+(gap-bw)/2, y=P.t+ih-h;
     const r = el('rect',{x,y,width:bw,height:Math.max(h,1),rx:3,
       fill: partial(k)? 'url(#hatch)':'var(--acc)', class:'bar'});
-    const tt = el('title'); tt.textContent = `${k}: ${money0(v)} · ${agg[k].n} ${plural(agg[k].n,['чек','чека','чеков'])}${partial(k)?' · неполный месяц':''}`; r.appendChild(tt);
+    svgTitle(r, `${k}: ${money0(v)} · ${agg[k].n} ${plural(agg[k].n,['чек','чека','чеков'])}${partial(k)?' · неполный месяц':''}`);
     svg.appendChild(r);
     if (v>0){
       const tv=el('text',{x:x+bw/2,y:y-5,class:'tick','text-anchor':'middle',fill:'var(--mut)'});
@@ -264,7 +292,7 @@ function monthChart(rs){
 
 /* ---------- пончик категорий ---------- */
 function catChart(rs, its){
-  const host = document.getElementById('ch-cat'); host.innerHTML='';
+  const host = $('ch-cat'); host.innerHTML='';
   const agg = {};
   // Сектора и легенда — позиции, прошедшие фильтры (как «Ключевые товары»):
   // при фильтре категории бублик показывает одну категорию (100%).
@@ -283,23 +311,23 @@ function catChart(rs, its){
     const frac=v/total;
     const c = el('circle',{cx,cy,r,fill:'none',stroke:colorOf(k),'stroke-width':26,
       'stroke-dasharray':`${Math.max(frac*C2-1.5,0.4)} ${C2}`,'stroke-dashoffset':-off,transform:`rotate(-90 ${cx} ${cy})`});
-    const tt=el('title'); tt.textContent=`${k}: ${money0(v)} (${(frac*100).toFixed(1)}%)`; c.appendChild(tt);
+    svgTitle(c, `${k}: ${money0(v)} (${(frac*100).toFixed(1)}%)`);
     svg.appendChild(c); off+=frac*C2;
   });
   // центр = сумма по ЧЕКАМ (та же, что в KPI «Расходы»), а не по позициям —
   // раньше цифры расходились на ±1 ₽ и подрывали доверие
   const c1=el('text',{x:cx,y:cy+5,'text-anchor':'middle',fill:'var(--fg)','font-size':'15','font-family':'ui-monospace,monospace','font-weight':'600'});
   c1.textContent = Math.round(spend).toLocaleString('ru-RU'); svg.appendChild(c1);
-  const note=el('title'); note.textContent='Доли рассчитаны по суммам позиций, итог — по чекам. X5 округляет суммы позиций, возможна разница ±1 ₽'; svg.appendChild(note);
+  svgTitle(svg, 'Доли рассчитаны по суммам позиций, итог — по чекам. X5 округляет суммы позиций, возможна разница ±1 ₽');
   host.appendChild(svg);
   const lg=document.createElement('div'); lg.className='lg'; lg.style.flex='1'; lg.style.minWidth='180px';
   lg.innerHTML = rows.map(([k,v],i)=>`<div class="lgrow ${state.cat===k?'on':''}" data-cat="${esc(k)}">
      <span class="sw" style="background:${colorOf(k)}"></span>
      <span class="lgname">${esc(k)}</span>
      <span class="lgval">${num(v/total*100,1)}% · ${Math.round(v)} ₽</span></div>`).join('');
-  lg.querySelectorAll('.lgrow[data-cat]').forEach(e=>e.onclick=()=>{
+  $$('.lgrow[data-cat]', lg).forEach(e=>e.onclick=()=>{
     state.cat = state.cat===e.dataset.cat ? 'all' : e.dataset.cat;
-    document.getElementById('cat').value = state.cat; render();
+    $('cat').value = state.cat; render();
   });
   host.appendChild(lg);
 }
@@ -307,7 +335,7 @@ function catChart(rs, its){
 /* Средний чек по месяцам. Приходит prs — чеки периода без фильтров позиций:
    выбор категории или поиск не меняют график (метрика посещения магазина). */
 function avgChart(prs){
-  const host=document.getElementById('ch-avg'); host.innerHTML='';
+  const host=$('ch-avg'); host.innerHTML='';
   const { keys } = winMonths(); // окно фильтра: вне его месяцы не показываем — нули врут
   const agg={}; keys.forEach(m=>agg[m]={s:0,n:0});
   prs.forEach(r=>{ (agg[r.m]=agg[r.m]||{s:0,n:0}); agg[r.m].s+=r.total; agg[r.m].n++; });
@@ -319,16 +347,15 @@ function avgChart(prs){
   const W=320,H=170,P={l:34,r:10,t:12,b:22};
   const max=Math.max(...vals,1)*1.15, iw=W-P.l-P.r, ih=H-P.t-P.b;
   const svg=el('svg',{viewBox:`0 0 ${W} ${H}`});
-  const nt = niceNum(max, true); [0,.5,1].forEach(f=>{const y=P.t+ih-ih*f;
-    svg.appendChild(el('line',{x1:P.l,x2:W-P.r,y1:y,y2:y,class:'axis'}));
-    const t=el('text',{x:P.l-6,y:y+3.5,class:'tick','text-anchor':'end'}); t.textContent=num(nt*f); svg.appendChild(t);});
+  const nt = niceNum(max, true);
+  yGrid(svg, P, W, ih, [0,.5,1], f => num(nt * f), {tickX:6});
   const pts=vals.map((v,i)=>[P.l+ (ks.length>1? iw*i/(ks.length-1):iw/2), P.t+ih-ih*(v/max)]);
   if (pts.length>1){
     svg.appendChild(el('path',{d:'M'+pts.map(p=>p.join(' ')).join(' L'),fill:'none',stroke:'var(--acc)','stroke-width':2,'stroke-linejoin':'round'}));
   }
   pts.forEach((p,i)=>{
     const c=el('circle',{cx:p[0],cy:p[1],r:3.2,fill:'var(--card)',stroke:'var(--acc)','stroke-width':2});
-    const tt=el('title'); tt.textContent=`${ks[i]}: ${money0(vals[i])}`; c.appendChild(tt); svg.appendChild(c);
+    svgTitle(c, `${ks[i]}: ${money0(vals[i])}`); svg.appendChild(c);
   });
   ks.forEach((k,i)=>{ if(i%2||ks.length<7){const [yy,mm]=k.split('-');
     const t=el('text',{x:pts[i][0],y:H-8,class:'tick','text-anchor':'middle'}); t.textContent=MON[+mm-1]; svg.appendChild(t);} });
@@ -337,7 +364,7 @@ function avgChart(prs){
 
 /* ---------- места ---------- */
 function placeChart(rs){
-  const host=document.getElementById('ch-place'); host.innerHTML='';
+  const host=$('ch-place'); host.innerHTML='';
   const agg={}; rs.forEach(r=>{const k=(r.brand? r.brand.replace(/^Покупка (в|на)\s+/,'')+' | '+(r.place||''):r.place||r.brand); agg[k]=(agg[k]||0)+spendOf(r);});
   const rows=Object.entries(agg).sort((a,b)=>b[1]-a[1]).slice(0,6);
   const max=Math.max(...rows.map(r=>r[1]),1);
@@ -353,7 +380,7 @@ function placeChart(rs){
 
 /* ---------- часы ---------- */
 function hoursChart(rs){
-  const host=document.getElementById('ch-hours'); host.innerHTML='';
+  const host=$('ch-hours'); host.innerHTML='';
   const c=new Array(24).fill(0); rs.forEach(r=>{const h=+((r.t||'00:00').slice(0,2)); if(!isNaN(h)) c[h]++;});
   const W=320,H=150,P={l:22,r:8,t:10,b:20};
   const max=Math.max(...c,1)*1.15, iw=W-P.l-P.r, ih=H-P.t-P.b, bw=iw/24*0.72;
@@ -367,7 +394,7 @@ function hoursChart(rs){
     const h=ih*(v/max);
     const r=el('rect',{x:P.l+iw*i/24+(iw/24-bw)/2,y:P.t+ih-h,width:bw,height:Math.max(h,1),rx:2,
       fill: v? 'var(--acc)':'var(--accent-dim)',class:'bar'});
-    const tt=el('title'); tt.textContent=`${String(i).padStart(2,'0')}:00 — ${v} ${plural(v,['чек','чека','чеков'])}`; r.appendChild(tt); svg.appendChild(r);
+    svgTitle(r, `${String(i).padStart(2,'0')}:00 — ${v} ${plural(v,['чек','чека','чеков'])}`); svg.appendChild(r);
     if(i%6===0){const t=el('text',{x:P.l+iw*i/24+iw/48,y:H-6,class:'tick','text-anchor':'middle'}); t.textContent=i+':00'; svg.appendChild(t);}
   });
   const pmi=c.indexOf(Math.max(...c));
@@ -380,17 +407,17 @@ function hoursChart(rs){
 
 /* ---------- цена товара ---------- */
 function priceChart(){
-  const sel=document.getElementById('itemSel');
+  const sel=$('itemSel');
   const opts=DATA.series.map(s=>`<option value="${esc(s.norm)}">${esc(s.name)} — ${s.points.length} покупок</option>`).join('');
   sel.innerHTML=opts;
   if(!state.item && DATA.series.length) state.item=DATA.series[0].norm;
   if(state.item) sel.value=state.item;
   sel.onchange=()=>{state.item=sel.value; priceChart();};
-  const host=document.getElementById('ch-price'); host.innerHTML='';
+  const host=$('ch-price'); host.innerHTML='';
   const s=DATA.series.find(x=>x.norm===state.item); if(!s) return;
   // пункт легенды «чек с оплатой баллами» показываем только когда такие точки в серии есть:
   // в расширении эти чеки исключены из истории цен, и мёртвая легенда вводит в заблуждение
-  const lgPts=document.getElementById('lgPts'); if(lgPts) lgPts.style.display = s.points.some(p=>p.pts)?'':'none';
+  const lgPts=$('lgPts'); if(lgPts) lgPts.style.display = s.points.some(p=>p.pts)?'':'none';
   const P={l:44,r:12,t:14,b:24}, W=520, H=200, iw=W-P.l-P.r, ih=H-P.t-P.b;
   const ps=s.points, min=Math.min(...ps.map(p=>p.p))*0.96, max=Math.max(...ps.map(p=>p.p))*1.04;
   const X=i=>P.l+(ps.length>1?iw*i/(ps.length-1):iw/2), Y=v=>P.t+ih-ih*((v-min)/((max-min)||1));
@@ -410,7 +437,7 @@ function priceChart(){
     // цветная маркировка: обычная / по акции / чек с оплатой баллами
     const col = p.promo ? 'var(--warn)' : p.pts ? 'var(--vio)' : 'var(--acc)';
     const c=el('circle',{cx:X(i),cy:Y(p.p),r:3.6,fill:col,stroke:'var(--card)','stroke-width':1.6});
-    const tt=el('title'); tt.textContent=`${p.d}: ${p.p.toFixed(2)} ₽ × ${p.q}${p.promo?' · по акции':''}${p.pts?' · чек с баллами':''}`; c.appendChild(tt); svg.appendChild(c);
+    svgTitle(c, `${p.d}: ${p.p.toFixed(2)} ₽ × ${p.q}${p.promo?' · по акции':''}${p.pts?' · чек с баллами':''}`); svg.appendChild(c);
   });
   const stepLbl = Math.max(1, Math.ceil(ps.length/6));
   ps.forEach((p,i)=>{ if(i%stepLbl===0||i===ps.length-1){const t=el('text',{x:X(i),y:H-7,class:'tick','text-anchor':'middle'});
@@ -419,8 +446,8 @@ function priceChart(){
 }
 
 /* ---------- инфляция ---------- */
-function infl(rs, its){
-  const host=document.getElementById('infl');
+/* Данные блока: у каждого товара с повторными покупками первая vs последняя. */
+function inflStats(its){
   const by={}; its.forEach(i=>{(by[i.norm]=by[i.norm]||[]).push(i);});
   const diffs=[];
   Object.entries(by).forEach(([k,v])=>{
@@ -447,52 +474,68 @@ function infl(rs, its){
   // индекс Пааше — дорогие товары покупали реже и их рост занизился бы.
   const baseSum=diffs.reduce((s,d)=>s+d.base,0);
   const idx=baseSum? (diffs.reduce((s,d)=>s+d.base*(d.pb/d.pa),0)/baseSum-1)*100 : 0;
-  // цвет %: рост — красный, падение — зелёный, ноль — серый (0% не «достижение»)
-  const pctCol = v => Math.abs(v)<0.05 ? 'var(--mut)' : v>0 ? 'var(--bad)' : 'var(--ok)';
-  // строки таблицы: лидеры роста или лидеры падения — как в активной карточке
-  const view = state.infDir===1 ? inflated : defl;
-  const rerender = () => { const cur=filtered(); infl(cur, itemsOf(cur)); }; // пересчёт только блока
-  host.innerHTML = `
-    <div style="display:flex;gap:16px;margin-bottom:12px">
-      <div style="flex:1 1 0;min-width:0"><div class="kpi" style="padding:10px 14px;height:100%"><div class="l">Индекс корзины</div>
-        <div class="v" style="font-size:20px;color:${pctCol(idx)}">${idx>0?'+':''}${num(idx,1)}%</div>
-        <div class="n" style="font-size:10.5px;margin-top:2px">вес: доля в тратах базового периода</div></div></div>
-      <div style="flex:1 1 0;min-width:0"><div class="kpi" style="padding:10px 14px;height:100%"><div class="l">Медиана по товарам</div>
-        <div class="v" style="font-size:20px;color:${pctCol(avg)}">${avg>0?'+':''}${num(avg,1)}%</div>
-        <div class="n" style="font-size:10.5px;margin-top:2px">${zeros} из ${diffs.length} позиций — цена не менялась</div></div></div>
+  return {diffs, inflated, defl, neutral, zeros, avg, idx};
+}
+/* Верх блока: строка метрик (индекс, медиана) + строка счётчиков по порогу ±2%.
+   Ячейки .icell делят ширину поровну, .kpi.fill тянется на высоту строки */
+function inflCards(s){
+  const {diffs, inflated, defl, neutral, zeros, avg, idx} = s;
+  const cell = p => `<div class="icell">${kpiCard(p)}</div>`;
+  const share = n => `${n}<span class="vdim"> / ${diffs.length}</span>`;
+  return `
+    <div class="irow">
+      ${cell({l:'Индекс корзины', cls:'fill', v:`${idx>0?'+':''}${num(idx,1)}%`,
+        vstyle:`color:${pctCol(idx)}`, n:'вес: доля в тратах базового периода'})}
+      ${cell({l:'Медиана по товарам', cls:'fill', v:`${avg>0?'+':''}${num(avg,1)}%`,
+        vstyle:`color:${pctCol(avg)}`, n:`${zeros} из ${diffs.length} позиций — цена не менялась`})}
     </div>
-    <div style="display:flex;gap:16px;margin-bottom:10px">
-      <div style="flex:1 1 0;min-width:0"><div class="kpi" style="padding:10px 14px;height:100%"><div class="l">Подорожали >2%</div>
-        <div class="v" style="font-size:20px;color:var(--bad)">${inflated.length}<span style="font-size:12px;color:var(--mut)"> / ${diffs.length}</span></div></div></div>
-      <div style="flex:1 1 0;min-width:0"><div class="kpi" style="padding:10px 14px;height:100%"><div class="l">Подешевели >2%</div>
-        <div class="v" style="font-size:20px;color:var(--ok)">${defl.length}<span style="font-size:12px;color:var(--mut)"> / ${diffs.length}</span></div></div></div>
-      <div style="flex:1 1 0;min-width:0"><div class="kpi" style="padding:10px 14px;height:100%"><div class="l">В пределах ±2%</div>
-        <div class="v" style="font-size:20px;color:var(--mut)">${neutral.length}<span style="font-size:12px;color:var(--mut)"> / ${diffs.length}</span></div>
-        <div class="n" style="font-size:10.5px;margin-top:2px">из них ${zeros} — цена не менялась</div></div></div>
-    </div>
-    <div style="display:flex;gap:6px;margin-bottom:8px">
+    <div class="irow">
+      ${cell({l:'Подорожали >2%', cls:'fill', v:share(inflated.length), vstyle:'color:var(--bad)'})}
+      ${cell({l:'Подешевели >2%', cls:'fill', v:share(defl.length), vstyle:'color:var(--ok)'})}
+      ${cell({l:'В пределах ±2%', cls:'fill', v:share(neutral.length), vstyle:'color:var(--mut)',
+        n:`из них ${zeros} — цена не менялась`})}
+    </div>`;
+}
+/* Переключатель состава таблицы: рост или падение (стрелка Δ в шапке делает то же) */
+const inflToggles = () => `
+    <div class="igap">
       <button class="chip${state.infDir===1?' on':''}" data-dir="1" style="padding:5px 12px;font-size:12px">Лидеры роста</button>
       <button class="chip${state.infDir===-1?' on':''}" data-dir="-1" style="padding:5px 12px;font-size:12px">Лидеры падения</button>
-    </div>
-    <div class="scroll" style="max-height:420px"><table><thead><tr>
-      <th>Товар</th><th>Период</th><th class="num">Было</th><th class="num">Стало</th>
-      <th class="num" id="inflSort" style="cursor:pointer" title="переключатель: лидеры роста / лидеры падения">Δ ${state.infDir===1?'▲':'▼'}</th></tr></thead><tbody>
-      ${diffs.length
-        ? (view.length
-          ? view.slice(0,30).map(d=>`<tr title="сравнение первой и последней покупки · покупок: ${d.q}"><td style="font-size:12px">${esc(d.name)}<span class="cat-tag">${d.q}×</span></td>
+    </div>`;
+/* Таблица: топ-30 активного направления и заглушки, когда выборка пуста */
+function inflTable(s){
+  const {diffs, inflated, defl} = s;
+  const view = state.infDir===1 ? inflated : defl; // как в активной карточке
+  const row = d => `<tr title="сравнение первой и последней покупки · покупок: ${d.q}"><td style="font-size:12px">${esc(d.name)}<span class="cat-tag">${d.q}×</span></td>
             <td style="font-size:11px;color:var(--mut);white-space:nowrap">${ruDate(d.from)} → ${ruDate(d.to)}</td>
             <td class="num" style="color:var(--mut)">${num(d.pa,2)}</td>
             <td class="num">${num(d.pb,2)}</td>
-            <td class="num" style="color:var(--${d.pct>0?'bad':'ok'})">${d.pct>0?'+':''}${num(d.pct,0)}%</td></tr>`).join('')
-          : `<tr><td colspan="5" class="muted">${state.infDir===1
-              ? 'По выбранным фильтрам нет подорожавших более чем на 2%'
-              : 'По выбранным фильтрам нет подешевевших более чем на 2%'}</td></tr>`)
-        // пустая выборка (например, после фильтра по категории без повторных покупок):
-        // пустая таблица без объяснения выглядит как сломанный блок
-        : '<tr><td colspan="5" class="muted">По выбранным фильтрам нет товаров с повторными покупками — сравнение невозможно</td></tr>'}
+            <td class="num" style="color:var(--${d.pct>0?'bad':'ok'})">${d.pct>0?'+':''}${num(d.pct,0)}%</td></tr>`;
+  // пустая выборка (например, после фильтра по категории без повторных покупок):
+  // пустая таблица без объяснения выглядит как сломанный блок
+  const body = !diffs.length
+    ? emptyRow(5, 'По выбранным фильтрам нет товаров с повторными покупками — сравнение невозможно')
+    : view.length
+      ? view.slice(0,30).map(row).join('')
+      : emptyRow(5, state.infDir===1
+          ? 'По выбранным фильтрам нет подорожавших более чем на 2%'
+          : 'По выбранным фильтрам нет подешевевших более чем на 2%');
+  return `
+    <div class="scroll" style="max-height:420px"><table><thead><tr>
+      <th>Товар</th><th>Период</th><th class="num">Было</th><th class="num">Стало</th>
+      <th class="num" id="inflSort" style="cursor:pointer" title="переключатель: лидеры роста / лидеры падения">Δ ${state.infDir===1?'▲':'▼'}</th></tr></thead><tbody>
+      ${body}
       </tbody></table></div>`;
-  host.querySelectorAll('[data-dir]').forEach(b => b.onclick = () => { state.infDir = +b.dataset.dir; rerender(); });
-  document.getElementById('inflSort').onclick = () => { state.infDir *= -1; rerender(); };
+}
+/* Сборка блока: статистика → карточки → переключатель → таблица; перерисовывается
+   только сам блок (фильтры и KPI не трогаются) */
+function infl(its){
+  const host=$('infl');
+  const st = inflStats(its);
+  host.innerHTML = inflCards(st) + inflToggles() + inflTable(st);
+  const rerender = () => { const cur=filtered(); infl(itemsOf(cur)); }; // пересчёт только блока
+  $$('[data-dir]', host).forEach(b => b.onclick = () => { state.infDir = +b.dataset.dir; rerender(); });
+  $('inflSort').onclick = () => { state.infDir *= -1; rerender(); };
 }
 /* ---------- аномалии ---------- */
 // inline SVG (Lucide-стиль) вместо эмодзи: шрифты эмодзи пляшут по ОС
@@ -511,7 +554,7 @@ const aicon = (n) => {
   return `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none">${body}</svg>`;
 };
 function anoms(){
-  const host=document.getElementById('anoms');
+  const host=$('anoms');
   // Пересчёт по периоду фильтра (дни/месяц — как KPI; категория и поиск не
   // влияют, чтобы «доля алкоголя» и дубли не считались на обрезанной выборке).
   // Мост __X5_ANOM__ даёт loader.js; если его нет (внешняя вставка шаблона) —
@@ -519,7 +562,7 @@ function anoms(){
   const A=globalThis.__X5_ANOM__;
   let list=DATA.anomalies;
   if(A&&A.recs&&A.recs.length){
-    const minD=state.days?new Date(Date.now()-state.days*86400000).toISOString().slice(0,10):null;
+    const minD=minDate();
     const recs=A.recs.filter(r=>
       (state.month==='all'||r.receiptDate.slice(0,7)===state.month)&&
       (!minD||r.receiptDate>=minD));
@@ -532,7 +575,7 @@ function anoms(){
 
 /* ---------- топ товаров ---------- */
 function topItems(rs, its){
-  const tb=document.querySelector('#topItems tbody');
+  const tb=$q('#topItems tbody');
   const agg={};
   // Сумма (s) — реально оплачено по чекам; Ср. цена — из РЕАЛЬНЫХ цен (p,
   // до списания баллов): баллы списаны ранее, в «расходы» они не входят,
@@ -544,22 +587,22 @@ function topItems(rs, its){
     <td style="font-size:12px" title="${esc(v.n)}"><span style="display:inline-block;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom">${esc(v.n)}</span><span class="cat-tag">${esc(v.c)}</span></td>
     <td class="num">${v.q.toFixed(v.q%1?2:0)}</td><td class="num">${num(v.s)}</td>
     <td class="num" style="color:var(--mut)">${num(v.q?v.r/v.q:0,2)}</td></tr>`).join('')
-    || '<tr><td colspan="4" class="muted">Нет данных по выбранным фильтрам</td></tr>';
+    || emptyRow(4, 'Нет данных по выбранным фильтрам');
   // кросс-линк: клик по товару открывает его график цены (товар берётся только из series —
   // с историей повторных покупок; иначе графика не будет)
-  tb.querySelectorAll('tr.toprow').forEach(tr=>tr.onclick=()=>{
+  $$('.toprow', tb).forEach(tr=>tr.onclick=()=>{
     const k = tr.dataset.norm;
     if (!DATA.series.some(s=>s.norm===k)) return;
     state.item = k;
     priceChart();
-    document.getElementById('ch-price').scrollIntoView({behavior:'smooth', block:'center'});
+    $('ch-price').scrollIntoView({behavior:'smooth', block:'center'});
   });
 }
 
 /* ---------- таблица чеков ---------- */
 const PAGE = 50;
 function receiptsTable(rs){
-  const tb=document.querySelector('#recs tbody');
+  const tb=$q('#recs tbody');
   const pages = Math.max(1, Math.ceil(rs.length/PAGE));
   state.page = Math.min(state.page||1, pages);
   const slice = rs.slice((state.page-1)*PAGE, state.page*PAGE);
@@ -568,9 +611,9 @@ function receiptsTable(rs){
       ` <span class="pgnum">${state.page} / ${pages}</span>`+
       ` <button class="pgbtn" data-pg="next" ${state.page>=pages?'disabled':''}>›</button>`
     : '';
-  document.getElementById('cnt').innerHTML =
+  $('cnt').innerHTML =
     `— показано ${slice.length} из ${rs.length}, всего в базе ${DATA.receipts.length}${nav}`;
-  document.querySelectorAll('#cnt .pgbtn').forEach(b=>b.onclick=()=>{
+  $$('#cnt .pgbtn').forEach(b=>b.onclick=()=>{
     state.page += b.dataset.pg==='next'?1:-1;
     render({keepPage:true}); // страницу не сбрасываем
   });
@@ -593,7 +636,7 @@ function receiptsTable(rs){
     return head + `<tr><td colspan="6" style="padding:0 8px 10px 8px"><div class="items">${rows}
       <div class="muted" style="margin-top:8px;font-size:11px">ФД ${r.fd||'—'} · ФПД ${r.fpd||'—'} · оплата: ${pays||'—'}</div></div></td></tr>`;
   }).join('');
-  tb.querySelectorAll('tr.rec').forEach(tr=>tr.onclick=()=>{
+  $$('.rec', tb).forEach(tr=>tr.onclick=()=>{
     const id=tr.dataset.id;
     state.open.has(id)?state.open.delete(id):state.open.add(id);
     receiptsTable(rs); // та же страница, без сброса
@@ -632,7 +675,7 @@ function csvExport(){
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href), 10000);
   // подтверждение действия: юзер видит, что выгрузка прошла и сколько строк попало
-  const box=document.getElementById('toasts'); if(!box) return;
+  const box=$('toasts'); if(!box) return;
   const t=document.createElement('div'); t.className='toast';
   t.textContent=`Выгрузка завершена: ${rs.length} ${plural(rs.length,['чек','чека','чеков'])} (с учётом фильтров)`;
   box.appendChild(t);
@@ -642,7 +685,7 @@ function csvExport(){
 /* ---------- сортировка таблицы чеков ---------- */
 const SORT_LABELS = {d:'Дата', t:'Время', brand:'Магазин', n:'Позиций', total:'Сумма'};
 function paintSort(){
-  document.querySelectorAll('#recs thead th[data-key]').forEach(th=>{
+  $$('#recs thead th[data-key]').forEach(th=>{
     const k = th.dataset.key;
     th.textContent = SORT_LABELS[k] + (state.sort.key===k ? (state.sort.dir>0?' ▲':' ▼') : '');
   });
@@ -650,7 +693,7 @@ function paintSort(){
 
 /* пресеты периода: подсветка активного чипа (30д / 90д / год / весь период) */
 function paintChips(){
-  document.querySelectorAll('.chips .chip').forEach(b=>{
+  $$('.chips .chip').forEach(b=>{
     const active = (b.dataset.days==='' && !state.days) || (b.dataset.days!=='' && state.days===+b.dataset.days);
     b.style.background = active ? 'var(--acc)' : ''; b.style.color = active ? '#fff' : '';
   });
@@ -660,14 +703,14 @@ function paintChips(){
    а шапка не обновляла подсветку чипов) */
 function resetFilters(){
   state.q=''; state.month='all'; state.cat='all'; state.days=null; state.page=1;
-  document.getElementById('q').value='';
-  document.getElementById('month').value='all';
-  document.getElementById('cat').value='all';
+  $('q').value='';
+  $('month').value='all';
+  $('cat').value='all';
   paintChips();
   render();
 }
 function renderActiveFilters(){
-  const box=document.getElementById('afbox'), chips=document.getElementById('afchips');
+  const box=$('afbox'), chips=$('afchips');
   const list=[];
   if (state.q.trim()) list.push({k:'q', t:`поиск: «${state.q.trim()}»`});
   if (state.month!=='all'){const [y,m]=state.month.split('-'); list.push({k:'month', t:`период: ${MON[+m-1]} ${y}`});}
@@ -675,11 +718,11 @@ function renderActiveFilters(){
   if (!list.length){box.style.display='none'; chips.innerHTML=''; return;}
   box.style.display='flex';
   chips.innerHTML = list.map(c=>`<span class="af">${esc(c.t)}<button data-k="${c.k}" title="убрать фильтр">×</button></span>`).join('');
-  chips.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  $$('button', chips).forEach(b=>b.onclick=()=>{
     const k=b.dataset.k;
-    if (k==='q'){state.q=''; document.getElementById('q').value='';}
-    if (k==='month'){state.month='all'; document.getElementById('month').value='all';}
-    if (k==='cat'){state.cat='all'; document.getElementById('cat').value='all';}
+    if (k==='q'){state.q=''; $('q').value='';}
+    if (k==='month'){state.month='all'; $('month').value='all';}
+    if (k==='cat'){state.cat='all'; $('cat').value='all';}
     render(); // смена фильтра — на первую страницу (см. render)
   });
 }
@@ -689,35 +732,35 @@ function render({keepPage=false}={}){
   if (!keepPage) state.page = 1; // смена фильтров/сортировки — на первую страницу
   const rs = filtered(), its = itemsOf(rs); // позиции считаем один раз и раздаём ниже
   const prs = filteredPeriod();            // чеки периода — база «Среднего чека»
-  document.getElementById('emptybox').style.display = rs.length? 'none':'block';
-  document.getElementById('emptyreset').onclick = resetFilters;
+  $('emptybox').style.display = rs.length? 'none':'block';
+  $('emptyreset').onclick = resetFilters;
   kpis(rs, its, prs);
   monthChart(rs); catChart(rs, its); avgChart(prs); placeChart(rs); hoursChart(rs);
   topItems(rs, its); receiptsTable(rs);
-  infl(rs, its);
+  infl(its);
   anoms(); // пересчёт наблюдений: только период (дни/месяц), см. anoms()
 }
 function boot(){
   if (!DATA || !DATA.receipts || !DATA.period) return; // данные ещё не доехали — setInterval повторит boot()
   document.body.classList.add('ready'); // скелетон загрузки скрыть, контент показать
-  document.getElementById('subtitle').textContent =
+  $('subtitle').textContent =
     `Период: ${ruDate(DATA.period.from)} — ${ruDate(DATA.period.to)} · источник: история покупок X5 Клуб`;
-  document.getElementById('src').textContent = DATA.source;
-  document.getElementById('foot').innerHTML =
+  $('src').textContent = DATA.source;
+  $('foot').innerHTML =
     `Данные: ${DATA.receipts.length} ${plural(DATA.receipts.length,['покупка','покупки','покупок'])} из истории X5 Клуб · `+
     `${DATA.receipts.reduce((a,r)=>a+r.items.length,0)} ${plural(DATA.receipts.reduce((a,r)=>a+r.items.length,0),['позиция','позиции','позиций'])} · `+
     `${DATA.months.length} ${plural(DATA.months.length,['месяц','месяца','месяцев'])} в периоде. Сформировано ${DATA.generated}.<br>`+
     `Обновление: кнопка «Обновить» в попапе расширения загружает историю за заданную глубину месяцев. Выгрузка данных — кнопка «Выгрузка CSV» справа в меню разделов.`;
-  const mSel=document.getElementById('month');
+  const mSel=$('month');
   mSel.innerHTML = '<option value="all">Все месяцы</option>' +
     DATA.months.map(m=>{const [y,mm]=m.split('-');return `<option value="${m}">${MON[+mm-1]} ${y}</option>`;}).join('');
   mSel.onchange=()=>{state.month=mSel.value; render();};
-  const cSel=document.getElementById('cat');
+  const cSel=$('cat');
   cSel.innerHTML='<option value="all">Все категории</option>'+
     DATA.cats.map(c=>`<option value="${c}">${c}</option>`).join('');
   cSel.onchange=()=>{state.cat=cSel.value; render();};
   let qTimer=null;
-  document.getElementById('q').oninput=e=>{
+  $('q').oninput=e=>{
     clearTimeout(qTimer);
     qTimer=setTimeout(()=>{state.q=e.target.value; render();},160); // render сбрасывает страницу
   };
@@ -727,12 +770,12 @@ function boot(){
   chips.innerHTML = [[30,'30 дней'],[90,'90 дней'],[365,'год'],[null,'весь период']]
     .map(([d,label])=>`<button class="ghost chip" data-days="${d??''}" style="width:auto;padding:5px 12px;margin:0;font-size:12px">${label}</button>`).join('');
   cSel.parentNode.insertBefore(chips, cSel.nextSibling);
-  chips.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
+  $$('.chip', chips).forEach(b=>b.onclick=()=>{
     state.days = b.dataset.days==='' ? null : +b.dataset.days; paintChips(); render();});
   paintChips();
-  document.getElementById('reset').onclick=resetFilters;
-  document.getElementById('csv').onclick=csvExport;
-  document.querySelectorAll('#recs thead th[data-key]').forEach(th=>{
+  $('reset').onclick=resetFilters;
+  $('csv').onclick=csvExport;
+  $$('#recs thead th[data-key]').forEach(th=>{
     th.onclick=()=>{
       const k=th.dataset.key;
       if (state.sort.key===k) state.sort.dir=-state.sort.dir;
@@ -748,7 +791,7 @@ __X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); cons
 
 /* ---------- nav scroll-spy ---------- */
 (function(){
-  const links = [...document.querySelectorAll('#dashnav .navlink')];
+  const links = $$('#dashnav .navlink');
   const targets = links.map(a=>document.querySelector(a.getAttribute('href'))).filter(Boolean);
   if (!targets.length) return;
   const spy = new IntersectionObserver(es => {
