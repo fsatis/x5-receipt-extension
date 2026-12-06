@@ -8,11 +8,15 @@ const DATA = __X5DATA;
 // без этого условия boot() не запускается (ждёт длину receipts), и страница
 // висела на скелетоне вечно вместо блока «Данные не загружены»
 if (!DATA || !DATA.receipts || !DATA.receipts.length) { const c = document.getElementById('cnt'); if (c) c.textContent = '— данные не загружены, обновите их в попапе расширения'; if (document.body) document.body.classList.add('data-missing'); }
+// ==== ГРАНИЦА ЗАГОЛОВКА/ТЕЛА ШАБЛОНА: маркер tests/prepare.js (guardMark) ====
 
 
 
 
 
+
+// Всё выше — мост загрузчика (живёт только в main.js, шаблон его не копирует),
+// всё ниже — тело template.html; правьте через prepare.js, не руками.
 
 
 

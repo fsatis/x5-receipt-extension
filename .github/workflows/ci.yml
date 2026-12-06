@@ -1,0 +1,34 @@
+# CI: синтаксис + тесты + проверка, что генераторы (main.js, template.extension.html)
+# синхронизированы с template.html. Раньше тесты не запускались ни на один коммит,
+# а расхождение шаблона и генерата уже ловилось только в проде (fix-up коммиты).
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Синтаксис (node --check)
+        run: |
+          node --check src/dashboard/main.js
+          node --check src/dashboard/loader.js
+          node --check src/logic/normalize.js
+          node --check src/logic/sync.js
+          node --check src/background.js
+
+      - name: Тесты
+        run: node tests/run_tests.js
+
+      - name: Генераторы синхронизированы (prepare идемпотентен)
+        run: |
+          node tests/prepare.js
+          git diff --exit-code -- src/dashboard/main.js src/dashboard/template.html src/dashboard/template.extension.html

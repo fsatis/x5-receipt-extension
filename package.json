@@ -7,7 +7,9 @@
     "test": "node tests/run_tests.js",
     "fixture": "node tests/make_fixture.js",
     "pack": "node tests/pack.js",
-    "dev": "node scripts/build_dev.mjs"
+    "dev": "node scripts/build_dev.mjs",
+    "gen": "node tests/prepare.js",
+    "gen-sync": "node tests/prepare.js --sync"
   },
   "dependencies": {
     "turbo-stream": "2.4.1"

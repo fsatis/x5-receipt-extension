@@ -12,12 +12,20 @@ import { fileURLToPath } from "url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const tplPath = join(root, "src/dashboard/template.html");
 const mainPath = join(root, "src/dashboard/main.js");
-const tpl = readFileSync(tplPath, "utf8");
+// EOL-нормализация при чтении: git на Windows (core.autocrlf) при checkout пишет
+// CRLF, а резать заголовок/хвост мы должны по LF — иначе tailFromMain() не срезает
+// «пустые» \r\n-строки, roundtrip накапливает фантомные переводы строки и prepare
+// перестаёт быть идемпотентным после любого rebase/checkout.
+const read = (p) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
+const tpl = read(tplPath);
 const ph = "const DATA = __DATA__;";
 
 // Строка-маркер конца заголовка main.js: всё до неё — мост загрузчика (interval
 // ожидания __X5_DATA__, тема, константа DATA), всё после — тело шаблона.
-const guardMark = "обновите их в попапе расширения";
+// Раньше маркером была подстрока пользовательской ошибки «обновите их в попапе
+// расширения»: любая правка шапки ломала генератор. Теперь маркер — явная
+// служебная строка в конце заголовка main.js.
+const guardMark = "ГРАНИЦА ЗАГОЛОВКА/ТЕЛА ШАБЛОНА";
 
 // Заголовок берём из живого main.js, а не из захардкоженной копии: копия уже
 // разъезжалась с main.js (правки вручную меняли тексты) — запуск prepare.js молча
@@ -29,20 +37,20 @@ function markerAt(main) {
   return at;
 }
 function headerFromMain() {
-  const main = readFileSync(mainPath, "utf8");
+  const main = read(mainPath);
   const at = markerAt(main);
   return main.slice(0, main.indexOf("\n", at + guardMark.length) + 1);
 }
 function tailFromMain() {
-  const main = readFileSync(mainPath, "utf8");
+  const main = read(mainPath);
   const at = markerAt(main);
   return main.slice(main.indexOf("\n", at + guardMark.length) + 1).replace(/^\n+/, "");
 }
 
 if (process.argv.includes("--sync")) {
-  const main = readFileSync(mainPath, "utf8");
+  const main = read(mainPath);
   if (!main.includes("const DATA = __X5DATA;")) throw new Error("в main.js нет строки const DATA = __X5DATA; — нечего синхронизировать");
-  const tpl2 = readFileSync(tplPath, "utf8");
+  const tpl2 = read(tplPath);
   const so = tpl2.indexOf("<script>");
   // Пустые строки-заполнитель после плейсхолдера берём из текущего шаблона:
   // захардкоженное число съедало часть заполнителя, и template.html после

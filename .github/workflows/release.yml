@@ -1,6 +1,8 @@
 # Автоматический релиз: при изменении manifest.json на main создаётся GitHub Release
 # с тегом v<версия из manifest.json> и текстом из .github/release-body.md.
 # Если релиз с таким тегом уже существует — шаг пропускается (идемпотентно).
+# ВАЖНО: тег живёт один раз — коммиты после бампа версии в релиз не попадают:
+# перед релизом поднимайте version в manifest.json (см. README-RELEASE).
 name: Release
 on:
   push:
@@ -13,6 +15,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # релиз только из зелёного кода: те же проверки, что и в ci.yml
+      - name: Синтаксис (node --check)
+        run: |
+          node --check src/dashboard/main.js
+          node --check src/dashboard/loader.js
+          node --check src/logic/normalize.js
+          node --check src/logic/sync.js
+          node --check src/background.js
+
+      - name: Тесты
+        run: node tests/run_tests.js
+
+      - name: Генераторы синхронизированы (prepare идемпотентен)
+        run: |
+          node tests/prepare.js
+          git diff --exit-code -- src/dashboard/main.js src/dashboard/template.html src/dashboard/template.extension.html
 
       - id: ver
         run: echo "version=$(jq -r .version manifest.json)" >> "$GITHUB_OUTPUT"
