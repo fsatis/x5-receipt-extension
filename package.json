@@ -13,5 +13,8 @@
   },
   "dependencies": {
     "turbo-stream": "2.4.1"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.9"
   }
 }

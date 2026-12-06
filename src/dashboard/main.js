@@ -820,4 +820,12 @@ __X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); cons
   }, {rootMargin:'-40px 0px -70% 0px', threshold:0});
   targets.forEach(t => spy.observe(t));
 })();
+
+/* ——— тестовый доступ (tests/run_tests.js, Node): чистые функции/состояние без DOM ———
+   Экспорт живёт внутри IIFE и на обычную работу страницы не влияет: шаблон
+   остаётся самодостаточным, браузер получает тот же объект, что и раньше — его
+   просто никто не читает. Тесты гоняют main.js с заглушками document/setInterval. */
+globalThis.__X5_TEST__ = { state, DATA, filtered, filteredPeriod, itemsOf, passItem, spendOf,
+  winMonths, sortRows, csvCell, csvNum, esc, med, plural, ruDate, minDate, kpiCard, pctCol,
+  emptyRow, shortPlace, niceNum, inflStats, inflCards, set: (patch) => Object.assign(state, patch) };
 })();

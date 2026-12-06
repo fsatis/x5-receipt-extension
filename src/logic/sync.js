@@ -43,7 +43,7 @@ async function decodeText(text) {
   return result.value === undefined ? null : result.value;
 }
 
-function redirectTarget(obj) {
+export function redirectTarget(obj) {
   // протухшая сессия: 202 + {"redirect": "/auth/refresh", "status": 302}
   if (obj && typeof obj === "object" && typeof obj.redirect === "string") return obj.redirect;
   return null;

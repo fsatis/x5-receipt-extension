@@ -1,7 +1,9 @@
 // Офлайн-тест: декодер turbo-stream + normalize + extractPayload + monthRanges
-// на синтетическом живом формате. Запуск: node tests/run_tests.js
+// на синтетическом живом формате + чистые функции дашборда (main.js) + redirectTarget
+// синка + wipe() стораджа (fake-indexeddb, если установлен). Запуск: node tests/run_tests.js
 import { decode } from "../vendor/turbo-stream.mjs";
 import { normalize, extractPayload, monthRanges, category, normName } from "../src/logic/normalize.js";
+import { redirectTarget } from "../src/logic/sync.js";
 import { readFileSync } from "fs";
 import assert from "assert";
 
@@ -95,6 +97,211 @@ test("redirect-ответ сессии", () => {
   const obj = { redirect: "/auth/refresh", status: 302 };
   assert.throws(() => extractPayload(obj), /не найден список чеков/);
 });
+test("redirectTarget: чистая функция синка", () => {
+  assert.equal(redirectTarget({ redirect: "/auth/refresh", status: 302 }), "/auth/refresh");
+  assert.equal(redirectTarget({ status: 200 }), null);
+  assert.equal(redirectTarget(null), null);
+});
+
+// ---------- чистые функции дашборда (src/dashboard/main.js) ----------
+// main.js — самодостаточный IIFE: грузим его в Node с заглушками DOM, тесты
+// работают через globalThis.__X5_TEST__ (экспорт в конце тела шаблона).
+const mkItem = (n, c, p, t, norm) => ({ n, q: 1, p, t, c, norm, pr: p, disc: 0, plu: null, u: "шт", pts: 0 });
+const dashData = {
+  generated: "01.01.2026, 00:00", source: "тест", stats: {},
+  period: { from: "2026-01-01", to: "2026-03-05" },
+  months: ["2026-01", "2026-02", "2026-03"],
+  cats: ["Молочные продукты", "Напитки"],
+  receipts: [
+    { id: "r1", d: "2026-01-10", t: "12:00", m: "2026-01", brand: "Пятёрочка", place: "Москва",
+      total: 300, reg: 340, disc: 40, ppaid: 0, bonus: 10, bspent: 0, cash: null, card: 300, fd: "1",
+      items: [mkItem("Молоко 1л", "Молочные продукты", 100, 100, "МОЛОКО 1Л"), mkItem("Хлеб", "Хлеб", 200, 200, "ХЛЕБ")] },
+    { id: "r2", d: "2026-01-20", t: "18:30", m: "2026-01", brand: "Пятёрочка", place: "Москва",
+      total: 150, reg: 150, disc: 0, ppaid: 0, bonus: 5, bspent: 0, cash: null, card: 150, fd: "2",
+      items: [mkItem("Молоко 1л", "Молочные продукты", 150, 150, "МОЛОКО 1Л")] },
+    { id: "r3", d: "2026-03-05", t: "09:00", m: "2026-03", brand: "Перекрёсток", place: "Тула",
+      total: 200, reg: 200, disc: 0, ppaid: 0, bonus: 0, bspent: 0, cash: 200, card: null, fd: "3",
+      items: [mkItem("Кола 2л", "Напитки", 200, 200, "КОЛА 2Л")] },
+  ],
+  series: [], anomalies: [], spanDays: 64,
+};
+{
+  const el = () => {
+    const e = { innerHTML: "", innerText: "", textContent: "", style: {}, value: "", dataset: "",
+      children: [], classList: { add() {}, remove() {}, toggle() {} },
+      appendChild() {}, insertBefore() {}, setAttribute() {}, getAttribute: () => null,
+      querySelector: () => null, querySelectorAll: () => [], addEventListener() {} };
+    e.parentNode = e;   // boot() вставляет чипы в parentNode — даём самоссылку
+    return e;
+  };
+  const saved = { document: globalThis.document, window: globalThis.window,
+    si: globalThis.setInterval, st: globalThis.setTimeout };
+  globalThis.document = { getElementById: () => el(), querySelector: () => el(),
+    querySelectorAll: () => [], createElement: () => el(), createElementNS: () => el(),
+    body: { classList: { add() {}, remove() {}, toggle() {} } }, addEventListener() {} };
+  globalThis.window = {};
+  globalThis.setInterval = () => 0;   // мост загрузчика не должен держать процесс
+  globalThis.setTimeout = () => 0;
+  globalThis.__X5_DATA__ = dashData;
+  try {
+    const src = readFileSync(new URL("../src/dashboard/main.js", import.meta.url), "utf8");
+    new Function(src)();
+  } finally {
+    Object.assign(globalThis, { document: saved.document, window: saved.window,
+      setInterval: saved.si, setTimeout: saved.st });
+  }
+}
+const D = globalThis.__X5_TEST__;
+test("дашборд загружается в Node и отдаёт тестовый доступ", () => {
+  assert.ok(D && typeof D.filtered === "function" && D.DATA === dashData);
+});
+
+test("дашборд: фильтр по месяцу (периодные чеки) и winMonths", () => {
+  D.set({ month: "2026-01", cat: "all", q: "", days: null });
+  assert.equal(D.filteredPeriod().length, 2);
+  assert.deepEqual(D.winMonths().keys, ["2026-01"]);   // только выбранный месяц окна
+  D.set({ month: "all" });
+  assert.equal(D.filteredPeriod().length, 3);
+  assert.deepEqual(D.winMonths().keys, ["2026-01", "2026-02", "2026-03"]); // все месяцы окна
+});
+
+test("дашборд: категория — чеки с ней, spendOf суммирует только позиции категории", () => {
+  D.set({ cat: "Молочные продукты", q: "", days: null, month: "all" });
+  const rs = D.filtered();
+  assert.equal(rs.length, 2);            // r1 и r2 содержат молоко
+  const r1 = rs.find(r => r.id === "r1"), r2 = rs.find(r => r.id === "r2");
+  assert.equal(D.spendOf(r1), 100);      // из r1 (300 ₽) прошло только молоко
+  assert.equal(D.spendOf(r2), 150);
+  assert.equal(D.itemsOf(rs).length, 2);
+  D.set({ cat: "all" });
+  assert.equal(D.spendOf(r1), 300);      // без фильтров — полная сумма чека
+});
+
+test("дашборд: поиск по названию позиции и по магазину", () => {
+  D.set({ cat: "all", month: "all", days: null, q: "кола" });
+  assert.deepEqual(D.filtered().map(r => r.id), ["r3"]);
+  D.set({ q: "перекрёсток" });           // бренд чека в haystack
+  assert.deepEqual(D.filtered().map(r => r.id), ["r3"]);
+  D.set({ q: "молоко" });
+  assert.deepEqual(D.filtered().map(r => r.id).sort(), ["r1", "r2"]);
+  D.set({ q: "" });
+});
+
+test("дашборд: сортировка таблицы чеков", () => {
+  D.set({ sort: { key: "total", dir: -1 }, q: "", cat: "all", month: "all" });
+  assert.deepEqual(D.filtered().map(r => r.total), [300, 200, 150]);
+  D.set({ sort: { key: "d", dir: -1 } });   // вернуть дефолт
+});
+
+test("дашборд: minDate живёт только у пресета дней", () => {
+  D.set({ days: null });
+  assert.equal(D.minDate(), null);
+  D.set({ days: 30 });
+  assert.match(String(D.minDate()), /^\d{4}-\d{2}-\d{2}$/);
+  D.set({ days: null });
+});
+
+test("csv: защита от формул, но отрицательные числа остаются числами", () => {
+  // регресс: 173 реальные строки с отрицательной скидкой раньше уезжали как «'-4,5»
+  assert.equal(D.csvCell("=SUM(A1)"), "'=SUM(A1)");
+  assert.equal(D.csvCell("+cmd()"), "'+cmd()");
+  assert.equal(D.csvCell("@x"), "'@x");
+  assert.equal(D.csvCell("-4,5"), '"-4,5"');   // число: без апострофа, кавычки из-за запятой
+  assert.equal(D.csvCell("-12.5"), "-12.5");
+  assert.equal(D.csvCell("--fake"), "'--fake");
+  assert.equal(D.csvCell("-товар"), "'-товар");
+});
+
+test("csv: разделители и кавычки", () => {
+  assert.equal(D.csvCell("Молоко, 1л"), '"Молоко, 1л"');
+  assert.equal(D.csvCell("a;b"), '"a;b"');
+  assert.equal(D.csvCell('скажи "привет"'), '"скажи ""привет"""');
+  assert.equal(D.csvNum(1234.5), "1234,5");
+  assert.equal(D.csvNum(null), "");
+});
+
+test("хелперы дашборда: esc / emptyRow / pctCol / kpiCard", () => {
+  const escStr = D.esc('<b x="1">');
+  // сырых символах разметки быть не должно; сущности собираем по кодам,
+  // чтобы в тексте теста не повторять ту же запись, что проверяем
+  assert.ok(!/[<>"]/.test(escStr), 'esc должен экранировать <, > и кавычки');
+  assert.ok(escStr.includes(String.fromCharCode(38, 108, 116, 59)), 'esc должен давать сущность lt');
+  assert.ok(escStr.includes(String.fromCharCode(38, 113, 117, 111, 116, 59)), 'esc должен давать сущность quot');
+  assert.equal(D.emptyRow(3, "нет"), '<tr><td colspan="3" class="muted">нет</td></tr>');
+  assert.equal(D.pctCol(0), "var(--mut)");
+  assert.equal(D.pctCol(5), "var(--bad)");
+  assert.equal(D.pctCol(-5), "var(--ok)");
+  const card = D.kpiCard({ l: "Расходы", v: "100 ₽", n: "1 чек" });
+  assert.ok(card.includes("Расходы") && card.includes("100 ₽"));
+});
+
+test("хелперы дашборда: plural / med / ruDate / niceNum / shortPlace", () => {
+  const f = ["чек", "чека", "чеков"];
+  assert.equal(D.plural(1, f), "чек");
+  assert.equal(D.plural(3, f), "чека");
+  assert.equal(D.plural(11, f), "чеков");
+  assert.equal(D.plural(21, f), "чек");
+  assert.equal(D.med([3, 1, 2]), 2);
+  assert.equal(D.med([1, 2]), 1.5);
+  assert.equal(D.med([]), 0);
+  assert.equal(D.ruDate("2026-01-02"), "02.01.2026");
+  assert.equal(D.niceNum(1200), 1000);
+  assert.equal(D.shortPlace("Санкт-Петербург, 191036, ул. Ленина"), "Санкт-Петербург, ул. Ленина");
+});
+
+test("inflStats: индекс Ласпейреса, пороги ±2%, промо-выброс отбрасывается", () => {
+  D.set({ infDir: 1 });
+  const its = [
+    { norm: "МОЛОКО", n: "Молоко 1л", d: "2026-01-01", p: 100, q: 1, c: "Молочные продукты" },
+    { norm: "МОЛОКО", n: "Молоко 1л", d: "2026-02-01", p: 110, q: 1, c: "Молочные продукты" },
+    { norm: "ХЛЕБ", n: "Хлеб бородинский", d: "2026-01-05", p: 50, q: 1, c: "Хлеб" },
+    { norm: "ХЛЕБ", n: "Хлеб бородинский", d: "2026-03-01", p: 50, q: 1, c: "Хлеб" },
+    { norm: "КОЛА", n: "Кола 2л", d: "2026-01-01", p: 10, q: 1, c: "Напитки" },
+    { norm: "КОЛА", n: "Кола 2л", d: "2026-02-01", p: 100, q: 2, c: "Напитки" },
+  ];
+  const s = D.inflStats(its);
+  assert.equal(s.diffs.length, 2);        // КОЛА отброшен: 10 < 40% медианы (55)
+  assert.equal(s.inflated.length, 1);     // молоко +10%
+  assert.equal(s.defl.length, 0);
+  assert.equal(s.neutral.length, 1);      // хлеб 0%
+  assert.equal(s.zeros, 1);
+  assert.equal(Math.round(s.avg * 10) / 10, 5);           // медиана([10, 0])
+  // Ласпейрес: вес — траты базового периода (100 + 50), не Пааше
+  assert.equal(Math.round(s.idx * 100) / 100, 6.67);      // (100×1.10 + 50×1.00)/150
+});
+
+test("inflCards: карточки блока инфляции без DOM", () => {
+  const html = D.inflCards({ diffs: [], inflated: [], defl: [], neutral: [], zeros: 0, avg: 0, idx: 0 });
+  assert.ok(html.includes("Индекс корзины"));
+  assert.ok(html.includes("В пределах ±2%"));
+});
+
+// ---------- wipe(): единственная операция потери данных юзера ----------
+// fake-indexeddb — dev-зависимость: в CI/чистом клоне тест аккуратно пропускается
+let storeMod = null;
+try {
+  await import("fake-indexeddb/auto");
+  storeMod = await import("../src/logic/store.js");
+} catch {
+  console.log("  skip  wipe(): нет fake-indexeddb (npm install) — тест пропущен");
+}
+if (storeMod) {
+  try {
+    const db = await storeMod.openDb();
+    await new Promise((res, rej) => {
+      const tx = db.transaction("receipts", "readwrite");
+      tx.objectStore("receipts").put({ receiptDate: "2026-01-01" }, "x5:fixture");
+      tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+    });
+    assert.equal(await storeMod.countAll(), 1);
+    await storeMod.wipe();
+    assert.equal(await storeMod.countAll(), 0);
+    assert.equal(await storeMod.getMeta("lastSync"), undefined);
+    passed++; console.log("  ok  wipe() очищает receipts/items/meta (fake-indexeddb)");
+  } catch (e) {
+    failed++; console.error(`FAIL  wipe() (fake-indexeddb)\n      ${e.message}`);
+  }
+}
 
 console.log(`\nитого: ${passed} ok, ${failed} fail`);
 process.exit(failed ? 1 : 0);
