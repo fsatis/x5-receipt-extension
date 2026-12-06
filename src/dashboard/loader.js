@@ -117,12 +117,19 @@ function anomalies(recs, series) {
       text: "Покупки после 22:00: " + late.slice(0, 4).map((r) => `${r.receiptDate} ${r.receiptTime} (${money(r.total)})`).join(", ") });
 
   // 5) доля алкоголя/табака
+  // «крупнейшая категория» — только если алкоголь действительно первая по сумме:
+  // в узком периоде лидером может быть любая категория, и текст не должен врать
+  const byCat = {};
+  for (const i of its) byCat[i.category] = (byCat[i.category] || 0) + (i.total || 0);
+  const topCat = Object.entries(byCat).sort((a, b) => b[1] - a[1])[0]?.[0];
   for (const cat of ["Алкоголь", "Табак и никотин"]) {
-    const s = its.filter((i) => i.category === cat).reduce((s, i) => s + (i.total || 0), 0);
+    const s = byCat[cat] || 0;
     if (s / total > 0.15)
       out.push({ lvl: "warn", icon: cat === "Алкоголь" ? "🍺" : "🚬",
         title: `${cat}: ${Math.round(s / total * 100)}% расходов за период`,
-        text: cat === "Алкоголь" ? `${money(s)} из ${money(total)} общих расходов — крупнейшая категория` : `${money(s)} за период` });
+        text: cat === "Алкоголь"
+          ? `${money(s)} из ${money(total)} общих расходов${cat === topCat ? " — крупнейшая категория" : ""}`
+          : `${money(s)} за период` });
   }
 
   // 6) самое дорогое: строка + цена за единицу

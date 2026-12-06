@@ -4,7 +4,15 @@ let __X5BOOTED = 0;
 const __X5T = setInterval(() => { const d = globalThis.__X5_DATA__ || window.__X5_INLINE_DATA__; if (d && d.receipts && d.receipts.length && (!__X5DATA || !__X5DATA.receipts)) { __X5DATA = d; if (!__X5BOOTED) { __X5BOOTED = 1; try { boot(); } catch (e) { console.error('dash boot:', e); const c = document.getElementById('cnt'); if (c) c.textContent = '— ошибка отрисовки дашборда: ' + e.message; } } } }, 120);
 setTimeout(() => clearInterval(__X5T), 8000);
 const DATA = __X5DATA;
-if (!DATA || !DATA.receipts) { const c = document.getElementById('cnt'); if (c) c.textContent = '— данные не загружены, обновите их в попапе расширения'; if (document.body) document.body.classList.add('data-missing'); }
+// Пустая база (после «Удалить все чеки» или до первого синка) — тоже «нет данных»:
+// без этого условия boot() не запускается (ждёт длину receipts), и страница
+// висела на скелетоне вечно вместо блока «Данные не загружены»
+if (!DATA || !DATA.receipts || !DATA.receipts.length) { const c = document.getElementById('cnt'); if (c) c.textContent = '— данные не загружены, обновите их в попапе расширения'; if (document.body) document.body.classList.add('data-missing'); }
+
+
+
+
+
 
 
 
@@ -416,7 +424,8 @@ function priceChart(){
   const host=$('ch-price'); host.innerHTML='';
   const s=DATA.series.find(x=>x.norm===state.item); if(!s) return;
   // пункт легенды «чек с оплатой баллами» показываем только когда такие точки в серии есть:
-  // в расширении эти чеки исключены из истории цен, и мёртвая легенда вводит в заблуждение
+  // такие чеки участвуют в истории цен (реальная цена = нетто + списанные баллы),
+  // но легенда без точек в серии выглядела бы мёртвой и вводила бы в заблуждение
   const lgPts=$('lgPts'); if(lgPts) lgPts.style.display = s.points.some(p=>p.pts)?'':'none';
   const P={l:44,r:12,t:14,b:24}, W=520, H=200, iw=W-P.l-P.r, ih=H-P.t-P.b;
   const ps=s.points, min=Math.min(...ps.map(p=>p.p))*0.96, max=Math.max(...ps.map(p=>p.p))*1.04;
@@ -650,7 +659,12 @@ function csvNum(v){ return v==null || v==='' ? '' : String(v).replace('.', ',');
 // Числа идут через csvNum — их не трогаем, чтобы не ломать форматы
 function csvCell(v){
   v = v==null ? '' : String(v);
-  if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
+  // защита от Excel-формул (OWASP CSV Injection): =,+,-,@ в начале Excel исполняет
+  // как формулу, названия товаров приходят из внешнего ответа X5.
+  // Числа не трогаем: отрицательные скидки строк (баллы вычтены из акционной
+  // скидки, их 173 в реальных чеках) иначе уезжали в Excel как текст «'-4,5».
+  // Числа идут через csvNum — их не трогаем, чтобы не ломать форматы
+  if (/^[=+\-@\t\r]/.test(v) && !/^-?\d+(?:[.,]\d+)?$/.test(v)) v = "'" + v;
   return /[",;\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v;
 }
 function csvExport(){

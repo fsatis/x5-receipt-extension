@@ -1,7 +1,8 @@
-// Service worker: будильник суточного синка + сообщения от popup/options/dashboard.
+// Service worker: плановый синк (каждые 6 часов) + сообщения от popup/options/dashboard.
 import { sync, check, X5AuthError } from "./logic/sync.js";
 import { getMeta, countAll } from "./logic/store.js";
 
+// имя будильника историческое («daily»); фактический период — 6 часов (см. onInstalled ниже)
 const ALARM = "x5-daily-sync";
 
 // воркер только что (пере)запустился — значит активного синка нет: любой висящий
@@ -119,8 +120,9 @@ async function syncSafe({ months, openDashboard: openDash = false }) {
 }
 
 chrome.runtime.onInstalled.addListener(async (details) => {
+  // синк каждые 6 часов + разовый сразу после УСТАНОВКИ (при обновлении расширения
+  // данные в базе целы — лишний запрос X5 не нужен)
   chrome.alarms.create(ALARM, { periodInMinutes: 6 * 60, delayInMinutes: 1 });
-  // после установки/обновления — разовый синк, чтобы данные появились сразу
   if (details.reason === "install") runSync("install");
 });
 
