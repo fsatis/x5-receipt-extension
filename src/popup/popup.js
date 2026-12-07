@@ -1,3 +1,5 @@
+import { logicMismatch } from "../logic/normalize.js";
+
 const $ = (id) => document.getElementById(id);
 
 function fmt(iso) {
@@ -86,6 +88,9 @@ async function refresh(skipStatus = false) {
     const meta = await chrome.runtime.sendMessage({ type: "meta" });
     $("last").textContent = fmt(meta.lastSync);
     setAuth(meta.authState, meta.authError);
+    // метка логики в базе устарела (расширение обновилось) — подсказка «Обновить»;
+    // после успешного синка meta.logicVersion совпадёт с текущей и она скроется
+    $("logichint").hidden = !logicMismatch(meta.logicVersion, meta.currentLogic);
     // бар и статус — одна истина: если синк уже завершён (lastSyncOk свежее прогресса
     // или прогресса нет), бар обязан быть скрыт, даже если onChanged его ещё рисовал
     chrome.storage.local.get("syncProgress").then(({ syncProgress: p }) => {

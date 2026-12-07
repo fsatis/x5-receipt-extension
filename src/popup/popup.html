@@ -82,6 +82,11 @@
   #bar i { display: block; height: 100%; width: 0; background: var(--acc); transition: width .3s;
            border-radius: 3px; }
   #hint { margin-top: 6px; font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  /* «логика обновилась»: на тонированном фоне с рамкой — заметно, но без красной ошибки */
+  #logichint { margin-top: 8px; padding: 6px 8px; font-size: 11px; line-height: 1.4;
+               background: var(--accent-dim); border: 1px solid var(--accent-line);
+               border-radius: 6px; color: var(--fg); }
+  #logichint[hidden] { display: none; }
   #status2 { margin-top: 8px; font-size: 12px; color: var(--mut); display: none; line-height: 1.45; }
   body.show-hint #status2 { display: block; }
 </style>
@@ -122,6 +127,8 @@
   </div>
   <div id="bar"><i></i></div>
   <div id="hint"></div>
+  <div id="logichint" hidden>Логика расширения обновилась — нажмите «Обновить»,
+    чтобы пересчитать данные прошлых периодов заново.</div>
   <button id="sync">Обновить</button>
   <div class="btnrow">
     <button id="dash" class="ghost">Дашборд</button>

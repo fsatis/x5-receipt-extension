@@ -9,6 +9,14 @@
 
 export const LOGIC_VERSION = "x5-2026-12-04-real-prices";
 
+// logicMismatch(stored): метка логики в базе отличается от текущей — нужен пересчёт.
+// Пустое/отсутствующее значение (null, undefined, "") — новая или неизвестная база,
+// рассинхроном не считается. Пишется в meta при синке (sync.js), читает попап
+// и показывает подсказку «нажмите Обновить»: полный пересчёт даёт именно повторный синк.
+export function logicMismatch(stored) {
+  return !!stored && stored !== LOGIC_VERSION;
+}
+
 export const NETWORK_BRANDS = { D: "Пятёрочка", S: "Перекрёсток", VK: "Виктория", SL: "Слата", VP: "Впрок" };
 
 export const DEFAULT_NETWORKS = "D,S,VK,SL,VP";

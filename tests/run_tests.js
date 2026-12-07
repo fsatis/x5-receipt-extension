@@ -2,7 +2,7 @@
 // на синтетическом живом формате + чистые функции дашборда (main.js) + redirectTarget
 // синка + wipe() стораджа (fake-indexeddb, если установлен). Запуск: node tests/run_tests.js
 import { decode } from "../vendor/turbo-stream.mjs";
-import { normalize, extractPayload, monthRanges, category, normName } from "../src/logic/normalize.js";
+import { normalize, extractPayload, monthRanges, category, normName, LOGIC_VERSION, logicMismatch } from "../src/logic/normalize.js";
 import { redirectTarget } from "../src/logic/sync.js";
 import { readFileSync } from "fs";
 import assert from "assert";
@@ -274,6 +274,14 @@ test("inflCards: карточки блока инфляции без DOM", () =>
   const html = D.inflCards({ diffs: [], inflated: [], defl: [], neutral: [], zeros: 0, avg: 0, idx: 0 });
   assert.ok(html.includes("Индекс корзины"));
   assert.ok(html.includes("В пределах ±2%"));
+});
+
+test("logicMismatch: метка логики в базе против текущей", () => {
+  assert.equal(logicMismatch(LOGIC_VERSION), false);  // база под текущей логикой
+  assert.equal(logicMismatch("x5-2020-01-01-old"), true); // устаревшая метка → «Обновить»
+  assert.equal(logicMismatch(null), false);   // метки нет (новая база) — не рассинхрон
+  assert.equal(logicMismatch(undefined), false);
+  assert.equal(logicMismatch(""), false);
 });
 
 // ---------- wipe(): единственная операция потери данных юзера ----------

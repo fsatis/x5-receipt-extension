@@ -1,6 +1,7 @@
 // Service worker: плановый синк (каждые 6 часов) + сообщения от popup/options/dashboard.
 import { sync, check, X5AuthError } from "./logic/sync.js";
 import { getMeta, countAll } from "./logic/store.js";
+import { LOGIC_VERSION } from "./logic/normalize.js";
 
 // имя будильника историческое («daily»); фактический период — 6 часов (см. onInstalled ниже)
 const ALARM = "x5-daily-sync";
@@ -165,6 +166,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
           authState: st.authState || "unknown",   // статус входа для баннера попапа
           authError: st.authError || null,
           count: await countAll(), // счётчик чеков без выгрузки всей базы
+          // метка логики: stored из базы + текущая — попап сравнивает их
+          // чистой функцией logicMismatch и предлагает «Обновить» при расхождении
+          logicVersion: await getMeta("logicVersion"),
+          currentLogic: LOGIC_VERSION,
         });
       }
       sendResponse({ ok: false, error: "unknown message" });
