@@ -1,0 +1,6 @@
+# Единый EOL: git нормализует всё в LF в индексе и держит LF в рабочей копии.
+# Причина: prepare.js/сборка режут файлы по строкам — CRLF после Windows-checkout
+# (core.autocrlf) ломал идемпотентность генератора (фантомные пустые строки после rebase).
+* text=auto eol=lf
+*.png binary
+*.zip binary

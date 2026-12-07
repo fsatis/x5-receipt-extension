@@ -10,10 +10,13 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const version = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8")).version;
 const out = join(root, `x5-spend-analytics-v${version}.zip`);
 
-const SKIP_DIRS = new Set(["node_modules", "tests", ".git", ".release"]);
-const SKIP_FILES = new Set([".gitignore", "package-lock.json", "Thumbs.db", ".DS_Store"]);
+const SKIP_DIRS = new Set(["node_modules", "tests", ".git", ".release", ".github", "scripts"]);
+const SKIP_FILES = new Set([".gitignore", ".gitattributes", "package-lock.json", "Thumbs.db", ".DS_Store",
+  "README.md", "README-RELEASE.md", "package.json"]);
 // мусор сборки не должен попадать в релизный zip: прошлая сборка утащила в архив
-// старый zip и заметки (RELEASE_NOTES_*.md) из корня репо — в расширении им не место
+// старый zip и заметки (RELEASE_NOTES_*.md) из корня репо — в расширении им не место.
+// В zip идут только файлы расширения: manifest.json, icons/, src/, vendor/.
+// Документация, CI и npm-скрипты живут в репозитории (см. README-RELEASE).
 function isJunk(rel) {
   return rel.endsWith(".zip") || rel.endsWith(".crx") || rel.endsWith(".pem")
     || rel.startsWith("RELEASE_NOTES_");
