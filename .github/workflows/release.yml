@@ -20,6 +20,10 @@ jobs:
         with:
           node-version: '20'
 
+      # dev-зависимости (fake-indexeddb) — иначе тест wipe() в CI пропускается
+      - name: Зависимости
+        run: npm install --no-audit --no-fund
+
       # релиз только из зелёного кода: те же проверки, что и в ci.yml
       - name: Синтаксис (node --check)
         run: |

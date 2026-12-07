@@ -17,6 +17,10 @@ jobs:
         with:
           node-version: '20'
 
+      # dev-зависимости (fake-indexeddb) — иначе тест wipe() в CI пропускается
+      - name: Зависимости
+        run: npm install --no-audit --no-fund
+
       - name: Синтаксис (node --check)
         run: |
           node --check src/dashboard/main.js
