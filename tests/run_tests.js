@@ -125,7 +125,8 @@ const dashData = {
   ],
   series: [], anomalies: [], spanDays: 64,
 };
-{
+// loadDash(data) прогоняет main.js с DOM-заглушками (повторно — для пустой базы)
+function loadDash(data){
   const el = () => {
     const e = { innerHTML: "", innerText: "", textContent: "", style: {}, value: "", dataset: "",
       children: [], classList: { add() {}, remove() {}, toggle() {} },
@@ -142,7 +143,7 @@ const dashData = {
   globalThis.window = {};
   globalThis.setInterval = () => 0;   // мост загрузчика не должен держать процесс
   globalThis.setTimeout = () => 0;
-  globalThis.__X5_DATA__ = dashData;
+  globalThis.__X5_DATA__ = data;
   try {
     const src = readFileSync(new URL("../src/dashboard/main.js", import.meta.url), "utf8");
     new Function(src)();
@@ -151,6 +152,7 @@ const dashData = {
       setInterval: saved.si, setTimeout: saved.st });
   }
 }
+loadDash(dashData);
 const D = globalThis.__X5_TEST__;
 test("дашборд загружается в Node и отдаёт тестовый доступ", () => {
   assert.ok(D && typeof D.filtered === "function" && D.DATA === dashData);
@@ -274,6 +276,19 @@ test("inflCards: карточки блока инфляции без DOM", () =>
   const html = D.inflCards({ diffs: [], inflated: [], defl: [], neutral: [], zeros: 0, avg: 0, idx: 0 });
   assert.ok(html.includes("Индекс корзины"));
   assert.ok(html.includes("В пределах ±2%"));
+});
+
+test("дашборд: пустая база — data-missing и boot без исключений", () => {
+  // живой регресс: раньше render() всё равно уходил в winMonths и падал
+  // на .slice у неопределённого period.from (пустая база = чистый экран без ошибок)
+  const errs = [];
+  const ce = console.error;
+  console.error = (...a) => errs.push(a.map(String).join(" "));
+  try {
+    loadDash({ generated: "тест", source: "тест", stats: {}, period: { from: null, to: null },
+      months: [], cats: [], receipts: [], series: [], anomalies: [], spanDays: 0 });
+  } finally { console.error = ce; }
+  assert.deepEqual(errs, []);
 });
 
 test("logicMismatch: метка логики в базе против текущей", () => {

@@ -222,6 +222,9 @@ body.ready #skeleton,body.data-missing #skeleton{display:none}
         border-left:3px solid var(--acc);border-radius:16px;padding:20px 22px;max-width:560px;margin:24px 0;
         box-shadow:var(--shadow)}
 body.data-missing #errbox{display:flex}
+/* пустая база: только шапка и errbox — навигация, KPI, фильтры и секции скрыты */
+body.data-missing #dashnav,body.data-missing #kpis,body.data-missing .filters,
+body.data-missing .grid,body.data-missing .card,body.data-missing .foot{display:none}
 #errbox .ic{width:38px;height:38px;border-radius:11px;background:var(--accent-dim);color:var(--acc);
         display:flex;align-items:center;justify-content:center;flex:none}
 #errbox .ic svg{width:19px;height:19px}
@@ -1122,6 +1125,13 @@ function render({keepPage=false}={}){
 }
 function boot(){
   if (!DATA || !DATA.receipts || !DATA.period) return; // данные ещё не доехали — setInterval повторит boot()
+  if (!DATA.receipts.length) {
+    // пустая база: data-missing обычно уже поставил мост загрузчика, но boot идёт
+    // сам по себе (строка ниже) — закрепляем и НЕ рисуем: period.from/to не определены,
+    // render() падал в winMonths (.slice у undefined), а KPI успевали показать нули
+    document.body.classList.add('data-missing');
+    return;
+  }
   document.body.classList.add('ready'); // скелетон загрузки скрыть, контент показать
   $('subtitle').textContent =
     `Период: ${ruDate(DATA.period.from)} — ${ruDate(DATA.period.to)} · источник: история покупок X5 Клуб`;

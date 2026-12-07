@@ -760,6 +760,13 @@ function render({keepPage=false}={}){
 }
 function boot(){
   if (!DATA || !DATA.receipts || !DATA.period) return; // данные ещё не доехали — setInterval повторит boot()
+  if (!DATA.receipts.length) {
+    // пустая база: data-missing обычно уже поставил мост загрузчика, но boot идёт
+    // сам по себе (строка ниже) — закрепляем и НЕ рисуем: period.from/to не определены,
+    // render() падал в winMonths (.slice у undefined), а KPI успевали показать нули
+    document.body.classList.add('data-missing');
+    return;
+  }
   document.body.classList.add('ready'); // скелетон загрузки скрыть, контент показать
   $('subtitle').textContent =
     `Период: ${ruDate(DATA.period.from)} — ${ruDate(DATA.period.to)} · источник: история покупок X5 Клуб`;
