@@ -18,8 +18,12 @@ const SKIP_FILES = new Set([".gitignore", ".gitattributes", "package-lock.json",
 // В zip идут только файлы расширения: manifest.json, icons/, src/, vendor/.
 // Документация, CI и npm-скрипты живут в репозитории (см. README-RELEASE).
 function isJunk(rel) {
+  // template.html — dev-шаблон-источник с inline-скриптом (его синхронизирует
+  // prepare --sync); в рантайме грузится template.extension.html, поэтому в zip
+  // он не нужен: лишний inline <script> в архиве — лишний повод для ревью CWS.
   return rel.endsWith(".zip") || rel.endsWith(".crx") || rel.endsWith(".pem")
-    || rel.startsWith("RELEASE_NOTES_");
+    || rel.startsWith("RELEASE_NOTES_")
+    || rel === "src/dashboard/template.html";
 }
 
 function walk(dir, base = "") {
