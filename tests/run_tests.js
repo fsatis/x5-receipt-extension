@@ -2,7 +2,7 @@
 // на синтетическом живом формате + чистые функции дашборда (main.js) + redirectTarget
 // синка + wipe() стораджа (fake-indexeddb, если установлен). Запуск: node tests/run_tests.js
 import { decode, encode } from "../vendor/turbo-stream.mjs";
-import { normalize, extractPayload, monthRanges, category, normName, LOGIC_VERSION, logicMismatch } from "../src/logic/normalize.js";
+import { normalize, extractPayload, monthRanges, category, normName, LOGIC_VERSION, logicMismatch, isDelivery } from "../src/logic/normalize.js";
 import { redirectTarget, parseCreationMonth } from "../src/logic/sync.js";
 import { readFileSync } from "fs";
 import assert from "assert";
@@ -58,6 +58,23 @@ test("реальная цена учитывает списание баллов
   assert.equal(rec.items[1].unitPrice, 89.99);
 });
 test("оплата баллами из payments (₽, не ×10)", () => assert.equal(rec.pointsPaid, 23.6));
+test("purchaseType: тип чека сохраняется, isDelivery терпим к значениям X5", () => {
+  // в fixture поля нет (старый формат) — чек без типа, не доставка
+  assert.equal(rec.purchaseType, null);
+  assert.equal(isDelivery(rec.purchaseType), false);
+  // поле есть — нормализация его сохраняет как есть
+  const withType = normalize({ ...extractPayload(decoded).receipts[0], purchaseType: "delivery" });
+  assert.equal(withType.purchaseType, "delivery");
+  assert.equal(isDelivery(withType.purchaseType), true);
+  // значения X5 не документированы (offline / delivery / …) — сравниваем терпимо
+  assert.equal(isDelivery("DELIVERY"), true);
+  assert.equal(isDelivery("Доставка"), true);
+  assert.equal(isDelivery("offline"), false);
+  assert.equal(isDelivery("OFFLINE"), false);
+  assert.equal(isDelivery(""), false);
+  assert.equal(isDelivery(null), false);
+  assert.equal(isDelivery(undefined), false);
+});
 test("начисление баллов /10", () => {
   assert.equal(rec.bonus, 35.9);             // 359 ед. -> 35.9 ₽
   assert.equal(rec.bonusSpent, 23.6);        // -236 ед. -> 23.6 ₽

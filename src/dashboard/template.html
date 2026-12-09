@@ -279,6 +279,11 @@ body.data-missing .grid,body.data-missing .card,body.data-missing .foot{display:
     <input id="q" placeholder="Поиск по товарам и магазинам…" aria-label="Поиск по товарам и магазинам">
     <select id="month" aria-label="Период"></select>
     <select id="cat" aria-label="Категория"></select>
+    <select id="pt" aria-label="Тип чека">
+      <option value="all">Все чеки</option>
+      <option value="shop">Только магазин</option>
+      <option value="delivery">Только доставка</option>
+    </select>
     <button class="chip" id="reset">Сбросить фильтры</button>
   </div>
 
@@ -439,7 +444,7 @@ const el = (t, a={}) => { const n = document.createElementNS(NS, t); for (const 
 // экранирование строк из чеков: названия товаров/адреса приходят из ответа X5
 // и не должны попадать в innerHTML сырыми (OWASP: инъекция в DOM расширения)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const state = {q:'', month:'all', cat:'all', open:new Set(), item:null, sort:{key:'d', dir:-1}, infDir:1};
+const state = {q:'', month:'all', cat:'all', pt:'all', open:new Set(), item:null, sort:{key:'d', dir:-1}, infDir:1};
 /* —— общие хелперы: раньше эти конструкты копипастились в каждом блоке —— */
 const $ = id => document.getElementById(id);
 const $q = sel => document.querySelector(sel);
@@ -484,6 +489,10 @@ function filteredPeriod(){
   return DATA.receipts.filter(r=>{
     if (state.month!=='all' && r.m!==state.month) return false;
     if (minD && r.d < minD) return false;
+    // тип чека: доставка и покупка в магазине — разные метрики (доставка —
+    // не поход в магазин), поэтому фильтр влияет и на KPI, и на графики
+    if (state.pt==='delivery' && !r.del) return false;
+    if (state.pt==='shop' && r.del) return false;
     return true;
   });
 }
@@ -1000,7 +1009,7 @@ function receiptsTable(rs){
     const head = `<tr class="rec ${open?'open':''}" data-id="${esc(r.id)}">
       <td style="white-space:nowrap"><span class="chev">▸</span> ${ruDate(r.d)}</td>
       <td class="num">${r.t||''}</td>
-      <td>${esc(r.brand)}</td>
+      <td>${esc(r.brand)}${r.del?' <span class="pill" style="font-size:10px;padding:1px 7px" title="заказ доставки">доставка</span>':''}</td>
       <td class="muted" title="${esc(r.place||'')}" style="font-size:11.5px;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(shortPlace(r.place)||r.place||'')}</td>
       <td class="num">${r.items.length}</td>
       <td class="num"><b>${num(r.total,2)}</b>${r.disc>0?`<div style="font-size:10.5px;color:var(--ok)" title="скидка по акциям">−${num(r.disc,2)}</div>`:''}</td></tr>`;
@@ -1038,12 +1047,12 @@ function csvCell(v){
 }
 function csvExport(){
   const rs = filtered();
-  const head = ['Дата','Время','Магазин','Точка','Позиций','Чек: сумма','Чек: без скидок','Чек: скидка',
+  const head = ['Дата','Время','Магазин','Точка','Тип чека','Позиций','Чек: сумма','Чек: без скидок','Чек: скидка',
                 'Оплачено баллами','Баллы начислено','Баллы списано',
                 'Товар','Кол-во','Ед.','Цена за ед.','Строка: сумма','Строка: скидка','Строка: списано баллами','Категория'];
   const rows = [head];
   for (const r of rs){
-    const base = [r.d, r.t||'', r.brand||'', r.place||'', r.items.length,
+    const base = [r.d, r.t||'', r.brand||'', r.place||'', r.del?'доставка':'магазин', r.items.length,
       csvNum(r.total), csvNum(r.reg), csvNum(r.disc), csvNum(r.ppaid), csvNum(r.bonus), csvNum(r.bspent)];
     if (!r.items.length) rows.push([...base, '', '', '', '', '', '', '', '']);
     for (const i of r.items)
@@ -1085,10 +1094,11 @@ function paintChips(){
    выборке — раньше они разошлись (пустая кнопка не трогала пресет периода,
    а шапка не обновляла подсветку чипов) */
 function resetFilters(){
-  state.q=''; state.month='all'; state.cat='all'; state.days=null; state.page=1;
+  state.q=''; state.month='all'; state.cat='all'; state.pt='all'; state.days=null; state.page=1;
   $('q').value='';
   $('month').value='all';
   $('cat').value='all';
+  $('pt').value='all';
   paintChips();
   render();
 }
@@ -1098,6 +1108,7 @@ function renderActiveFilters(){
   if (state.q.trim()) list.push({k:'q', t:`поиск: «${state.q.trim()}»`});
   if (state.month!=='all'){const [y,m]=state.month.split('-'); list.push({k:'month', t:`период: ${MON[+m-1]} ${y}`});}
   if (state.cat!=='all') list.push({k:'cat', t:`категория: ${state.cat}`});
+  if (state.pt!=='all') list.push({k:'pt', t: state.pt==='delivery'?'тип: доставка':'тип: покупка в магазине'});
   if (!list.length){box.style.display='none'; chips.innerHTML=''; return;}
   box.style.display='flex';
   chips.innerHTML = list.map(c=>`<span class="af">${esc(c.t)}<button data-k="${c.k}" title="убрать фильтр">×</button></span>`).join('');
@@ -1106,6 +1117,7 @@ function renderActiveFilters(){
     if (k==='q'){state.q=''; $('q').value='';}
     if (k==='month'){state.month='all'; $('month').value='all';}
     if (k==='cat'){state.cat='all'; $('cat').value='all';}
+    if (k==='pt'){state.pt='all'; $('pt').value='all';}
     render(); // смена фильтра — на первую страницу (см. render)
   });
 }
@@ -1149,6 +1161,9 @@ function boot(){
   cSel.innerHTML='<option value="all">Все категории</option>'+
     DATA.cats.map(c=>`<option value="${c}">${c}</option>`).join('');
   cSel.onchange=()=>{state.cat=cSel.value; render();};
+  const pSel=$('pt');
+  pSel.value=state.pt;
+  pSel.onchange=()=>{state.pt=pSel.value; render();};
   let qTimer=null;
   $('q').oninput=e=>{
     clearTimeout(qTimer);

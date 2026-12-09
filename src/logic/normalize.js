@@ -7,7 +7,7 @@
 
 
 
-export const LOGIC_VERSION = "x5-2026-12-04-real-prices";
+export const LOGIC_VERSION = "x5-2026-12-09-purchase-type";
 
 // logicMismatch(stored): метка логики в базе отличается от текущей — нужен пересчёт.
 // Пустое/отсутствующее значение (null, undefined, "") — новая или неизвестная база,
@@ -20,6 +20,14 @@ export function logicMismatch(stored) {
 export const NETWORK_BRANDS = { D: "Пятёрочка", S: "Перекрёсток", VK: "Виктория", SL: "Слата", VP: "Впрок" };
 
 export const DEFAULT_NETWORKS = "D,S,VK,SL,VP";
+
+// Тип чека из поля purchaseType X5: доставка vs покупка в магазине (offline).
+// Значение X5 не документировано (offline / delivery / …), поэтому сравниваем
+// терпимо: любое «deliver»/«достав» — доставка; отсутствие поля (старые синки) —
+// не доставка, чтобы фильтр не терял чеки, у которых поля ещё не было.
+export function isDelivery(purchaseType) {
+  return /deliver|достав/i.test(String(purchaseType || ""));
+}
 
 
 
@@ -450,6 +458,9 @@ export function normalize(r) {
     place: r.storeAddress || null, storeId: r.storeId ? String(r.storeId) : null,
 
     network: net,
+
+    // тип чека (покупка в магазине / доставка) — фильтр дашборда, см. isDelivery()
+    purchaseType: r.purchaseType || null,
 
     total, totalRegular: reg,
 

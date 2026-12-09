@@ -1,7 +1,7 @@
 // Дашборд-страница расширения: собирает DATA из IndexedDB в форме, которую ждёт
 // шаблон, и подставляет в template.html.
 import { loadAll } from "../logic/sync.js";
-import { category } from "../logic/normalize.js";
+import { category, isDelivery } from "../logic/normalize.js";
 import { getMeta } from "../logic/store.js";
 
 // Хелперы ниже (money/ruDate/plural/med) намеренно дублируются с main.js:
@@ -213,6 +213,9 @@ function buildData(recs) {
       origin: "x5", disc: r.discount, reg: r.totalRegular, net: r.network, x5: r.x5Id,
       bonus: r.bonus, bspent: r.bonusSpent, ppaid: r.pointsPaid,
       fd: r.fd, fpd: r.fpd,
+      // заказ доставки (purchaseType) — фильтр «Тип чека» в шапке дашборда;
+      // чеки старых синков без поля считаются покупкой в магазине (isDelivery)
+      del: isDelivery(r.purchaseType),
       items: r.items.map((i) => ({
         n: i.name, q: i.qty || 1, p: i.unitPrice, t: i.total || 0, c: i.category,
         norm: i.normName, pr: i.priceRegular, disc: i.discount, plu: i.plu, u: i.unit,
