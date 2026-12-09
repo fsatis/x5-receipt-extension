@@ -8,6 +8,10 @@ import { openDb } from "./store.js";
 
 const API_URL = "https://x5club.ru/lk/history.data";
 const REFRESH_URL = "https://x5club.ru/auth/refresh";
+// Лоадер маршрута истории: отдаёт дату регистрации аккаунта (creationDate) —
+// нижняя граница для режима «вся история» (см. historyStart). Ровно тот же
+// эндпоинт, что и history.data, но GET с remix-маршрутами в query.
+const LOADER_URL = API_URL + "?_routes=routes%2F_auth%2Croutes%2F_auth.lk%2Croutes%2F_auth.lk.history";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
 
 // ---------- паузы с keepalive ----------
@@ -121,16 +125,112 @@ export async function check() {
   return `Сессия активна: получено ${n} чеков на первой странице за 45 дней`;
 }
 
+// ---------- вся история: реальное начало данных ----------
+// У аккаунта есть дата регистрации (creationDate) — X5 отдаёт её в лоадере
+// маршрута истории. От неё (и месяцев раньше: X5 показывает покупки и до
+// регистрации) идём назад, пока не упрёмся в две пустые месяца подряд —
+// так режим «вся история» находит начало данных без ручной глубины в месяцах.
+const HISTORY_FLOOR = "2010-01-01"; // ниже не уходим, даже если пусто не найдено
+const PROBE_LIMIT = 240;            // не больше 20 лет назад
+const PROBE_EMPTY_STOP = 2;         // две пустые подряд — данные кончились
+
+export function parseCreationMonth(text) {
+  const m = /"creationDate","(\d{4})-(\d{2})-/.exec(String(text || ""));
+  if (!m) return null;
+  const y = Number(m[1]), mo = Number(m[2]);
+  if (!Number.isInteger(y) || y < 2000 || !(mo >= 1 && mo <= 12)) return null;
+  return { y, m: mo };
+}
+
+async function creationMonth() {
+  // лоадер — вспомогательный: при любой ошибке просто стартуем глубже (fallback)
+  try {
+    const resp = await fetch(LOADER_URL, {
+      headers: {
+        "accept": "*/*",
+        "x-remix-response": "yes",
+        "origin": "https://x5club.ru",
+        "referer": "https://x5club.ru/",
+        "user-agent": UA,
+      },
+      credentials: "include",
+    });
+    if (!resp.ok) return null;
+    return parseCreationMonth(await resp.text());
+  } catch { return null; }
+}
+
+function monthLastDay(monthStart) {
+  const [y, m] = monthStart.slice(0, 7).split("-").map(Number);
+  const nm = m === 12 ? 1 : m + 1;
+  const ny = m === 12 ? y + 1 : y;
+  const dd = new Date(Date.UTC(ny, nm - 1, 0)).getUTCDate();
+  return `${y}-${String(m).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
+}
+
+function shiftMonth(iso, delta) {
+  let [y, m] = iso.slice(0, 7).split("-").map(Number);
+  m += delta;
+  while (m > 12) { m -= 12; y++; }
+  while (m < 1) { m += 12; y--; }
+  return `${y}-${String(m).padStart(2, "0")}-01`;
+}
+
+async function monthHasReceipts(monthStart, networks) {
+  const today = new Date().toISOString().slice(0, 10);
+  if (monthStart > today) return false;
+  let to = monthLastDay(monthStart);
+  if (to > today) to = today;
+  const payload = await fetchPage(0, monthStart, to, networks);
+  return (payload.receipts || []).length > 0;
+}
+
+// Начало истории: месяц регистрации, затем назад до двух пустых месяцев подряд.
+// Ошибки здесь не поднимаются в sync(): сеть/сессия отвалились — возвращаем
+// что нашли, а настоящий прогон сообщит о проблеме сам (включая auth-ошибку).
+export async function historyStart(networks = DEFAULT_NETWORKS, log = console.log) {
+  const anchor = await creationMonth();
+  // даты регистрации нет — не гадаем: стартуем с максимальной глубины (60 мес).
+  // Пустой месяц в основном прогоне стоит одного запроса, что дешевле поиска.
+  if (!anchor) {
+    return new Date(Date.now() - Math.round(30.44 * 60) * 86400000)
+      .toISOString().slice(0, 7) + "-01";
+  }
+  let cur = `${anchor.y}-${String(anchor.m).padStart(2, "0")}-01`;
+  let earliest = cur, empties = 0;
+  for (let i = 0; i < PROBE_LIMIT && empties < PROBE_EMPTY_STOP; i++) {
+    if (cur < HISTORY_FLOOR) break;
+    let has = false;
+    try {
+      has = await monthHasReceipts(cur, networks);
+    } catch (e) {
+      log(`поиск начала истории остановлен на ${cur}: ${String(e && e.message || e)}`);
+      break;
+    }
+    if (has) { empties = 0; earliest = cur; }
+    else empties++;
+    cur = shiftMonth(cur, -1);
+  }
+  return earliest;
+}
+
 // ---------- sync ----------
 // Важно: sync() НЕ бросает auth-ошибки — при первой же X5AuthError останавливает весь
 // прогон (дальнейшие месяцы бессмысленны), складывает текст в authError результата и
 // сразу сообщает наружу через onAuthError (service worker пишет статус входа в
 // chrome.storage не дожидаясь конца прогона — баннер в попапе появляется мгновенно).
 // Сам sync остаётся чистым и тестируемым в Node.
-export async function sync({ months = 12, from, to, networks = DEFAULT_NETWORKS, maxPages = 200, delayMs = 600, log = console.log, onProgress = null, onAuthError = null } = {}) {
+export async function sync({ months = 12, from, to, allHistory = false, networks = DEFAULT_NETWORKS, maxPages = 200, delayMs = 600, log = console.log, onProgress = null, onAuthError = null } = {}) {
   const today = new Date().toISOString().slice(0, 10);
   const toD = to || today;
-  const fromD = from || new Date(Date.now() - Math.round(30.44 * months) * 86400000).toISOString().slice(0, 10);
+  let fromD = from;
+  if (!fromD && allHistory) {
+    // фаза поиска начала: прогресс без месяца — попап показывает «Подготовка…»
+    if (onProgress) onProgress({ done: 0, total: 0, month: "…" });
+    fromD = await historyStart(networks, log);
+    log(`вся история: данные с ${fromD}`);
+  }
+  if (!fromD) fromD = new Date(Date.now() - Math.round(30.44 * months) * 86400000).toISOString().slice(0, 10);
 
   const db = await openDb();
   const stats = { new: 0, upd: 0, skipped: 0 };

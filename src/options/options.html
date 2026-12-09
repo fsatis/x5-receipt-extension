@@ -79,6 +79,7 @@
           transition: border-color .12s, box-shadow .12s; font-variant-numeric: tabular-nums; }
   input:hover { border-color: var(--dim); }
   input:focus { border-color: var(--acc); box-shadow: var(--ring); }
+  input[type="checkbox"] { width: 18px; height: 18px; padding: 0; accent-color: var(--acc); cursor: pointer; }
   .note { font-size: 12px; color: var(--dim); margin: 6px 0 0; line-height: 1.5; }
   a { color: var(--acc); }
 </style>
@@ -103,11 +104,17 @@
         stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>
       Синхронизация данных</h2>
     <div class="row">
+      <label for="allHistory">Вся история (от регистрации аккаунта):</label>
+      <input id="allHistory" type="checkbox">
+    </div>
+    <div class="row">
       <label for="months">Глубина истории, месяцев:</label>
       <input id="months" type="number" min="1" max="60" value="12">
     </div>
     <p class="note">Значение сохраняется автоматически и используется при обновлении
-       в попапе и при автообновлении каждые 6 часов.</p>
+       в попапе и при автообновлении каждые 6 часов. В режиме «вся история» расширение
+       находит месяц регистрации аккаунта на x5club.ru, отступает назад до реального
+       начала покупок и догружает всё, что есть у X5 — поле глубины отключается.</p>
     <p class="note">Вход в X5 Клуб и запуск обновления выполняются в попапе расширения:
        при отсутствии сессии x5club.ru попап покажет баннер с кнопкой
        «Авторизоваться». Автообновление работает без участия пользователя.</p>

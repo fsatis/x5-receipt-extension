@@ -1,9 +1,9 @@
 // Офлайн-тест: декодер turbo-stream + normalize + extractPayload + monthRanges
 // на синтетическом живом формате + чистые функции дашборда (main.js) + redirectTarget
 // синка + wipe() стораджа (fake-indexeddb, если установлен). Запуск: node tests/run_tests.js
-import { decode } from "../vendor/turbo-stream.mjs";
+import { decode, encode } from "../vendor/turbo-stream.mjs";
 import { normalize, extractPayload, monthRanges, category, normName, LOGIC_VERSION, logicMismatch } from "../src/logic/normalize.js";
-import { redirectTarget } from "../src/logic/sync.js";
+import { redirectTarget, parseCreationMonth } from "../src/logic/sync.js";
 import { readFileSync } from "fs";
 import assert from "assert";
 
@@ -12,6 +12,9 @@ function test(name, fn) {
   try { fn(); passed++; console.log(`  ok  ${name}`); }
   catch (e) { failed++; console.error(`FAIL  ${name}\n      ${e.message}`); }
 }
+// async-тесты: test() синхронный, поэтому они копятся и выполняются перед сводкой
+const asyncTests = [];
+function atest(name, fn) { asyncTests.push([name, fn]); }
 
 // --- декодер ---
 const text = readFileSync(new URL("./fixture.turbo", import.meta.url), "utf8");
@@ -101,6 +104,17 @@ test("redirectTarget: чистая функция синка", () => {
   assert.equal(redirectTarget({ redirect: "/auth/refresh", status: 302 }), "/auth/refresh");
   assert.equal(redirectTarget({ status: 200 }), null);
   assert.equal(redirectTarget(null), null);
+});
+
+test("parseCreationMonth: дата регистрации из лоадера истории", () => {
+  // живой формат: remix-маршрут отдаёт строку с "creationDate","2019-03-15T…
+  assert.deepEqual(parseCreationMonth('x {"creationDate","2019-03-15T10:00:00"} y'), { y: 2019, m: 3 });
+  assert.deepEqual(parseCreationMonth('"creationDate","2026-12-01T00:00:00"'), { y: 2026, m: 12 });
+  assert.equal(parseCreationMonth("нет даты"), null);
+  assert.equal(parseCreationMonth(null), null);
+  assert.equal(parseCreationMonth(undefined), null);
+  assert.equal(parseCreationMonth('"creationDate","2019-13-01"'), null); // месяц 13 — мусор
+  assert.equal(parseCreationMonth('"creationDate","1999-05-01"'), null); // до 2000 — мусор
 });
 
 // ---------- чистые функции дашборда (src/dashboard/main.js) ----------
@@ -324,6 +338,111 @@ if (storeMod) {
   } catch (e) {
     failed++; console.error(`FAIL  wipe() (fake-indexeddb)\n      ${e.message}`);
   }
+}
+
+// ---------- вся история: интеграция на стабе fetch (fake-indexeddb) ----------
+// Стаб повторяет поведение X5: лоадер отдаёт дату регистрации 2026-03, чеки есть
+// начиная с 2025-10 (до регистрации — X5 показывает покупки и раньше), месяцы
+// 2025-09 и 2025-08 пустые, 2025-07 и старше не должны даже запрашиваться.
+if (storeMod) {
+  const rawFix = extractPayload(decoded).receipts[0];
+  atest("вся история: probe от даты регистрации до двух пустых месяцев", async () => {
+    async function tsText(obj) {
+      const reader = encode(obj).getReader();
+      const chunks = [];
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+      }
+      const bytes = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+      let off = 0;
+      for (const c of chunks) { bytes.set(c, off); off += c.length; }
+      return new TextDecoder().decode(bytes);
+    }
+    const realFetch = globalThis.fetch;
+    const posts = [];
+    let loaderCalls = 0;
+    globalThis.fetch = async (url, opts = {}) => {
+      const u = String(url);
+      if (u.includes("_routes=")) {
+        loaderCalls++;
+        return { ok: true, status: 200,
+          text: async () => 'x "creationDate","2026-03-10T09:15:00" y' };
+      }
+      if (u.includes("history.data")) {
+        const p = new URLSearchParams(String(opts.body || ""));
+        const from = p.get("from") || "";
+        posts.push(from);
+        const has = from >= "2025-10-01";
+        const text = await tsText({ data: {
+          additionalReceiptsResponse: has ? [rawFix] : [], isNewData: true } });
+        return { ok: true, status: 200, text: async () => text };
+      }
+      throw new Error(`неожиданный fetch в тесте: ${u}`);
+    };
+    try {
+      const res = await (await import("../src/logic/sync.js")).sync({
+        allHistory: true, delayMs: 0, log: () => {},
+      });
+      assert.equal(res.from, "2025-10-01", `ожидалось начало 2025-10-01, получено ${res.from}`);
+      assert.equal(res.partial, false, `partial: ${res.error}`);
+      assert.equal(res.authError, null);
+      assert.equal(loaderCalls, 1, "лоадер с creationDate должен запроситься один раз");
+      assert.ok(posts.includes("2025-09-01"), "probe должен проверить месяц до начала");
+      assert.ok(posts.includes("2025-08-01"), "второй пустой месяц тоже проверяется");
+      assert.ok(!posts.includes("2025-07-01"),
+        "после двух пустых месяцев подряд поиск обязан остановиться");
+      // один и тот же fixture-чек перезаписывается месяцами — в базе одна запись
+      assert.equal(await storeMod.countAll(), 1);
+    } finally {
+      globalThis.fetch = realFetch;
+      await storeMod.wipe(); // не оставляем тестовые чеки следующим тестам
+    }
+  });
+  atest("вся история: лоадер недоступен — fallback на 60 месяцев без падения", async () => {
+    const realFetch = globalThis.fetch;
+    let loaderAttempts = 0;
+    globalThis.fetch = async (url) => {
+      if (String(url).includes("_routes=")) {
+        loaderAttempts++;
+        throw new Error("сеть недоступна");
+      }
+      if (String(url).includes("history.data")) {
+        const reader = encode({ data: {
+          additionalReceiptsResponse: [rawFix], isNewData: true } }).getReader();
+        const chunks = [];
+        for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); }
+        const bytes = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+        let off = 0; for (const c of chunks) { bytes.set(c, off); off += c.length; }
+        const text = new TextDecoder().decode(bytes);
+        return { ok: true, status: 200, text: async () => text };
+      }
+      throw new Error(`неожиданный fetch в тесте: ${url}`);
+    };
+    try {
+      const res = await (await import("../src/logic/sync.js")).sync({
+        allHistory: true, delayMs: 0, log: () => {},
+      });
+      // лоадер упал → historyStart вернул fallback (месяц ~60 месяцев назад),
+      // sync не упал, чеки записались
+      assert.equal(loaderAttempts, 1, "лоадер должен был запроситься");
+      assert.equal(res.partial, false, `partial: ${res.error}`);
+      assert.ok(res.from && /^\d{4}-\d{2}-01$/.test(res.from), `from: ${res.from}`);
+      assert.ok(res.total >= 1, "чеки должны записаться");
+    } finally {
+      globalThis.fetch = realFetch;
+      await storeMod.wipe();
+    }
+  });
+} else {
+  console.log("  skip  вся история: нет fake-indexeddb (npm install) — тесты пропущены");
+}
+
+// async-тесты — после wipe-блока: им нужен поднятый fake-indexeddb
+for (const [name, fn] of asyncTests) {
+  try { await fn(); passed++; console.log(`  ok  ${name}`); }
+  catch (e) { failed++; console.error(`FAIL  ${name}\n      ${e.message}`); }
 }
 
 console.log(`\nитого: ${passed} ok, ${failed} fail`);

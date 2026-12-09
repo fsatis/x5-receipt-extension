@@ -22,6 +22,15 @@ async function getMonths() {
   return 12;
 }
 
+// Режим «вся история» (галочка в настройках): sync() сам находит начало данных
+// по дате регистрации аккаунта, месячная глубина в этом режиме не используется
+async function getHistoryMode() {
+  try {
+    const { allHistory } = await chrome.storage.local.get("allHistory");
+    return !!allHistory;
+  } catch { return false; }
+}
+
 function notifyError(msg) {
   // уведомление — только об ошибке (правило проекта). Фиксированный id: новое
   // уведомление заменяет предыдущее, а не копится в трее.
@@ -50,11 +59,12 @@ async function runSync(reason, { openDashboard = false } = {}) {
   // прогресс по месяцам — в storage, popup рисует полосу; «at» — отметка времени,
   // чтобы попап мог игнорировать протухший прогресс убитого воркера
   const months = await getMonths();
+  const allHistory = await getHistoryMode();
   const onProgress = (p) =>
     chrome.storage.local.set({ syncProgress: { ...p, at: Date.now() } }).catch(() => {});
   try {
     const res = await sync({
-      months, log: () => {}, onProgress,
+      months, allHistory, log: () => {}, onProgress,
       // мгновенный фидбек о мёртвой сессии: sync() сообщает о первой auth-ошибке
       // сразу, не дожидаясь конца прогона — баннер в попапе появляется сразу
       onAuthError: (msg) => setAuthState("fail", msg).catch(() => {}),
@@ -86,12 +96,12 @@ async function runSync(reason, { openDashboard = false } = {}) {
 
 // ручной синк для popup: частичный провал не бросается, а возвращается
 // с флагом partial (что-то уже загружено — пользователь должен это видеть)
-async function syncSafe({ months, openDashboard: openDash = false }) {
+async function syncSafe({ months, allHistory = false, openDashboard: openDash = false }) {
   const onProgress = (p) =>
     chrome.storage.local.set({ syncProgress: { ...p, at: Date.now() } }).catch(() => {});
   try {
     const res = await sync({
-      months, log: () => {}, onProgress,
+      months, allHistory, log: () => {}, onProgress,
       // как в runSync: статус входа пишется мгновенно по первой auth-ошибке
       onAuthError: (msg) => setAuthState("fail", msg).catch(() => {}),
     });
@@ -151,7 +161,9 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         // Частичный провал (упали не все месяцы) не бросается — возвращается
         // результат с partial и текстом ошибки, popup показывает его сам.
         const months = Number(msg.months) || (await getMonths());
-        const res = await syncSafe({ months, openDashboard: !!msg.openDashboard });
+        const res = await syncSafe({
+          months, allHistory: await getHistoryMode(), openDashboard: !!msg.openDashboard,
+        });
         return sendResponse({ ok: true, res });
       }
       if (msg.type === "meta") {
