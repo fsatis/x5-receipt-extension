@@ -54,9 +54,16 @@ export function redirectTarget(obj) {
 }
 
 async function postHistory(page, dateFrom, dateTo, networks) {
-  const body = new URLSearchParams({
-    page: String(page), type: "receipts", from: dateFrom, to: dateTo, codeTc: networks,
-  });
+  // Страница 0 — ровно как её шлёт сайт X5: isNewData=true без параметра page,
+  // дальше page=1,2,… догрузка. Живой замер 2026-12-09 (4 варианта, ноябрь/декабрь):
+  // ответ на isNewData=true байт-в-байт совпал с page=0 (те же чеки, тот же порядок),
+  // разница — только эхо-флаг isNewData в ответе. Заголовок x-remix-response: yes
+  // на POST измерен как полностью инертный (тот же ответ) — его не шлём; на GET-лоадере
+  // (creationMonth) он стоит, там его шлёт сам сайт.
+  const params = page === 0
+    ? { isNewData: "true", type: "receipts", from: dateFrom, to: dateTo, codeTc: networks }
+    : { page: String(page), type: "receipts", from: dateFrom, to: dateTo, codeTc: networks };
+  const body = new URLSearchParams(params);
   const resp = await fetch(API_URL, {
     method: "POST",
     headers: {

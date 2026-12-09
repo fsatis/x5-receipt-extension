@@ -452,6 +452,45 @@ if (storeMod) {
       await storeMod.wipe();
     }
   });
+  atest("первая страница: isNewData=true вместо page (запрос как у сайта X5)", async () => {
+    // живой замер 2026-12-09: page=0 и isNewData=true отдают одинаковые чеки,
+    // но сайт шлёт isNewData=true — наша первая страница делает так же
+    async function tsText(obj) {
+      const reader = encode(obj).getReader();
+      const chunks = [];
+      for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); }
+      const bytes = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+      let off = 0; for (const c of chunks) { bytes.set(c, off); off += c.length; }
+      return new TextDecoder().decode(bytes);
+    }
+    const realFetch = globalThis.fetch;
+    const bodies = [];
+    globalThis.fetch = async (url, opts = {}) => {
+      if (String(url).includes("history.data")) {
+        const p = new URLSearchParams(String(opts.body || ""));
+        bodies.push(Object.fromEntries(p.entries()));
+        const first = p.get("page") === null;          // первый запрос — без page
+        const text = await tsText({ data: {
+          additionalReceiptsResponse: first ? [rawFix] : [], isNewData: first } });
+        return { ok: true, status: 200, text: async () => text };
+      }
+      throw new Error(`неожиданный fetch в тесте: ${url}`);
+    };
+    try {
+      const res = await (await import("../src/logic/sync.js")).sync({
+        months: 1, delayMs: 0, log: () => {},
+      });
+      assert.ok(bodies.length >= 2, `ожидалось >=2 запросов, получено ${bodies.length}`);
+      assert.equal(bodies[0].isNewData, "true", "первая страница уходит с isNewData=true");
+      assert.equal(bodies[0].page, undefined, "на первой странице параметра page быть не должно");
+      assert.match(bodies[0].from || "", /^\d{4}-\d{2}-\d{2}$/, "from — дата начала диапазона");
+      assert.equal(bodies[1].page, "1", "догрузка — обычная page=1");
+      assert.equal(res.partial, false, `partial: ${res.error}`);
+    } finally {
+      globalThis.fetch = realFetch;
+      await storeMod.wipe();
+    }
+  });
 } else {
   console.log("  skip  вся история: нет fake-indexeddb (npm install) — тесты пропущены");
 }
