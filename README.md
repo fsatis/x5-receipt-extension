@@ -126,7 +126,7 @@ idle-таймер, поэтому 12-месячный синк доживает 
 ## Разработка
 
 ```bash
-node tests/run_tests.js        # 29 офлайн-тестов логики и дашборда (fixture без сети)
+node tests/run_tests.js        # 37 офлайн-тестов логики и дашборда (fixture без сети)
 node tests/make_fixture.js     # пересоздать тестовый turbo-stream ответ
 node tests/prepare.js          # перегенерировать main.js + template.extension.html
 node tests/pack.js             # zip релиза x5-spend-analytics-v<версия>.zip

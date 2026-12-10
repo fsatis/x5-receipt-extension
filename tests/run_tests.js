@@ -28,7 +28,7 @@ decoded = result.value;
 
 test("fixture декодируется в payload", () => {
   const p = extractPayload(decoded);
-  assert.equal(p.receipts.length, 1);
+  assert.equal(p.receipts.length, 2);   // магазин + доставка
   assert.equal(p.isNewData, true);
 });
 
@@ -59,13 +59,16 @@ test("реальная цена учитывает списание баллов
 });
 test("оплата баллами из payments (₽, не ×10)", () => assert.equal(rec.pointsPaid, 23.6));
 test("purchaseType: тип чека сохраняется, isDelivery терпим к значениям X5", () => {
-  // в fixture поля нет (старый формат) — чек без типа, не доставка
-  assert.equal(rec.purchaseType, null);
+  // fixture: чек магазина (offline) и чек доставки — оба типа из живого формата X5
+  assert.equal(rec.purchaseType, "offline");
   assert.equal(isDelivery(rec.purchaseType), false);
-  // поле есть — нормализация его сохраняет как есть
-  const withType = normalize({ ...extractPayload(decoded).receipts[0], purchaseType: "delivery" });
-  assert.equal(withType.purchaseType, "delivery");
-  assert.equal(isDelivery(withType.purchaseType), true);
+  const deliv = normalize(extractPayload(decoded).receipts[1]);
+  assert.equal(deliv.purchaseType, "delivery");
+  assert.equal(isDelivery(deliv.purchaseType), true);
+  // старый формат X5 без поля — тип неизвестен, чек не доставка
+  const noType = normalize({ ...extractPayload(decoded).receipts[0], purchaseType: undefined });
+  assert.equal(noType.purchaseType, null);
+  assert.equal(isDelivery(noType.purchaseType), false);
   // значения X5 не документированы (offline / delivery / …) — сравниваем терпимо
   assert.equal(isDelivery("DELIVERY"), true);
   assert.equal(isDelivery("Доставка"), true);
@@ -232,6 +235,25 @@ test("дашборд: minDate живёт только у пресета дней
   D.set({ days: 30 });
   assert.match(String(D.minDate()), /^\d{4}-\d{2}-\d{2}$/);
   D.set({ days: null });
+});
+
+test("дашборд: фильтр «Тип чека» разводит доставку и магазин", () => {
+  // изолированный прогон main.js с чеком доставки: общий dashData не трогаем,
+  // чтобы остальные тесты видели исходные три чека. del так же, как loader.js
+  // (isDelivery(purchaseType))
+  loadDash({ ...dashData, receipts: dashData.receipts.concat([
+    { id: "r4", d: "2026-02-14", t: "10:00", m: "2026-02", brand: "Доставка X5", place: "Москва",
+      total: 500, reg: 500, disc: 0, ppaid: 0, bonus: 0, bspent: 0, cash: null, card: 500,
+      fd: "4", del: true,
+      items: [mkItem("Набор продуктов", "Прочее", 500, 500, "НАБОР ПРОДУКТОВ")] },
+  ]) });
+  const T = globalThis.__X5_TEST__;
+  T.set({ pt: "delivery", month: "all", cat: "all", q: "", days: null });
+  assert.deepEqual(T.filteredPeriod().map(r => r.id), ["r4"], "доставка — только чек с del");
+  T.set({ pt: "shop" });
+  assert.deepEqual(T.filteredPeriod().map(r => r.id), ["r1", "r2", "r3"], "магазин — без del");
+  T.set({ pt: "all" });
+  assert.equal(T.filteredPeriod().length, 4, "без фильтра — все чеки");
 });
 
 test("csv: защита от формул, но отрицательные числа остаются числами", () => {

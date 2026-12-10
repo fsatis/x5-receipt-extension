@@ -7,6 +7,7 @@ const receipt = {
   rtlTxnId: "tx-1",
   created: "2026-04-12T18:22:11+03:00",
   codeTc: "D",
+  purchaseType: "offline", // тип чека X5: покупка в магазине (фильтр дашборда)
   nameTc: "Пятёрочка",
   title: "Покупка в Пятёрочке",
   storeId: "38AW",
@@ -40,7 +41,33 @@ const receipt = {
       percentPromo: "0.00" },
   ],
 };
-const payload = { additionalReceiptsResponse: [receipt], isNewData: true };
+// чек доставки — второй тип для фильтра «Тип чека» дашборда (магазин vs доставка)
+const delivery = {
+  rtlTxnId: "tx-2",
+  created: "2026-05-20T12:00:00+03:00",
+  codeTc: "D",
+  purchaseType: "delivery",
+  nameTc: "Доставка X5",
+  title: "Заказ доставки",
+  storeId: "38AW",
+  storeAddress: "г. Уфа г. Дорога Жизни, 46",
+  amountRegular: "500.00",
+  amountPromo: "500.00",
+  checkNum: "1",
+  fiscalNum: "2216230",
+  ofdurl: "https://ofd.ru/2",
+  payments: [
+    { code: "1", name: "Банковская карта", value: "-500.00" },
+  ],
+  loyaltyMovementsOperation: [],
+  loyaltyMovementsPlu: [],
+  items: [
+    { name: "Набор продуктов «Пятёрочка»", quantity: 1, pricePromo: "500.00",
+      priceRegular: "500.00", priceItem: "500.00", weightUomCode: "шт", pluId: "54321",
+      percentPromo: "0.00" },
+  ],
+};
+const payload = { additionalReceiptsResponse: [receipt, delivery], isNewData: true };
 const stream = encode(payload);
 const chunks = [];
 (async () => {
